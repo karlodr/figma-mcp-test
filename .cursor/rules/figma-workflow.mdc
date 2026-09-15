@@ -1,0 +1,26 @@
+---
+description: Figma REST API CLI vs Figma MCP — when to use each
+alwaysApply: true
+---
+
+# Figma Workflow
+
+## Steps 1–2: REST API CLI (no AI)
+- `npm run ds:init` — scaffold + sync tokens
+- `npm run figma:sync-tokens` — re-sync `src/styles/tokens.css`
+- Uses `FIGMA_ACCESS_TOKEN` from `.env.local`
+
+## Steps 3+: Figma MCP + Cursor AI
+- Component codegen runs in **Cursor chat** with Figma MCP connected
+- MCP config: `.cursor/mcp.json` → Connect in **Cursor Settings → Tools & MCP**
+- First-time setup: run `/add-plugin figma` or click **Connect** next to Figma
+- Desktop fallback: Figma app → Preferences → Enable Dev Mode MCP → `http://127.0.0.1:3845/mcp`
+
+## Component generation prompts
+- Wizard writes prompts to `.cache/figma/prompts/<Component>.md`
+- Paste a prompt into Cursor chat after MCP is connected
+- Or run: `npm run figma:generate-prompts -- Button Badge`
+
+## Token usage in components
+- Use semantic Tailwind utilities from `@theme` (`text-content-primary`, `bg-surface-card`)
+- Never hardcode hex values; never use primitive tokens directly in components

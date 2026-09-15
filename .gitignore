@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Environment & secrets
+.env
+.env.local
+.env*.local
+
+# Generated / cached
+.cache/
+dist/
+.next/
+storybook-static/
+coverage/
+*.tsbuildinfo
+
+# OS & editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Logs
+*.log
+npm-debug.log*
