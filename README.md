@@ -7,7 +7,7 @@ Bootstrap a design system from Figma using **Figma MCP + Cursor AI**. Token sync
 ```bash
 npm install
 cp .env.example .env.local   # add CURSOR_API_KEY
-npm run ds:init              # scaffold → token sync → guided component builder
+npm run ds:init              # scaffold → token sync → name + node-link builder
 ```
 
 ### Required once
@@ -35,7 +35,7 @@ npm run ds:init
 
 ## After setup
 
-Re-run `npm run ds:init` to continue building components — already-built items are skipped automatically.
+Re-run `npm run ds:init` to build more components (type a name + paste a set or family-frame link). Already-built names ask before overwrite.
 
 Or paste a prompt from `.cache/figma/prompts/<Component>.md` into Cursor chat (Agent mode).
 
@@ -63,6 +63,8 @@ Or paste a prompt from `.cache/figma/prompts/<Component>.md` into Cursor chat (A
 
 Add `CURSOR_API_KEY` to `.env.local` and re-run `npm run ds:init` or `npm run figma:sync-tokens-mcp`.
 
+If the message mentions Figma MCP tools being unavailable, the local wizard agent could not see the Figma plugin you connected in Cursor chat. Re-run after updating — the wizard now inherits Cursor's connected Figma MCP instead of replacing it with a bare URL.
+
 ### Figma MCP not connected
 
 Cursor Settings → Tools & MCP → Connect **figma** (OAuth once per machine).
@@ -70,6 +72,16 @@ Cursor Settings → Tools & MCP → Connect **figma** (OAuth once per machine).
 ### 0 components discovered
 
 The wizard suggests common small components (Button, Badge, Link…). Add `FIGMA_ACCESS_TOKEN` or publish components in Figma for auto-discovery.
+
+### Component build needs a name + node link
+
+Step 4 asks for a component **name** (folder name) and one Figma URL. A file link is not enough.
+
+In Figma, paste either:
+- the **component set** (diamond, full variant matrix), or
+- the **parent frame** when one family is split into several diamonds (Chip, Small Chip, Chiplink). Those become variants of the typed name, not extra folders.
+
+**Copy link to selection.** The URL must include `?node-id=`. Do not copy a single Default instance.
 
 ---
 

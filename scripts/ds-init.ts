@@ -5,21 +5,26 @@ import * as p from "@clack/prompts";
 import dotenv from "dotenv";
 import {
   FigmaApiError,
+  assertComponentNodeUrl,
   formatFigmaApiError,
   getFile,
   getLocalVariables,
   isRestTokenAuthError,
   isVariablesApiError,
   parseFigmaUrl,
+  toFigmaNodeUrl,
+  validateComponentNodeUrl,
   validateFigmaToken,
 } from "./figma/client.js";
 import {
   buildCatalog,
   buildManualCatalog,
+  createNamedEntry,
   findByName,
   groupByTier,
+  mergeSavedNodeIds,
+  toComponentName,
   type CatalogEntry,
-  type ComponentTier,
 } from "./figma/component-catalog.js";
 import { getBuiltComponentNames } from "./figma/built-components.js";
 import { runComponentViaMcp } from "./figma/run-component-mcp.js";
@@ -37,8 +42,8 @@ import {
 } from "./figma/map-tokens.js";
 import { syncTokensViaMcp } from "./figma/sync-tokens-mcp.js";
 import {
+  loadWizardState,
   saveWizardState,
-  tierLabel,
 } from "./figma/wizard-state.js";
 import { ensureDesignTokensShowcase } from "./scaffold-design-tokens-showcase.js";
 import { ensureDefaultTokensCss, scaffoldProject } from "./scaffold.js";
@@ -50,7 +55,6 @@ dotenv.config({ path: join(ROOT, ".env.local") });
 dotenv.config({ path: join(ROOT, ".env") });
 
 type AuthMode = "mcp" | "rest";
-type AutomationMode = "guided" | "automated";
 
 type WizardState = {
   figmaUrl: string;
@@ -73,8 +77,6 @@ const DEFAULT_SMALL_SUGGESTIONS = [
   "Label",
   "Spinner",
 ];
-
-const TIER_ORDER: ComponentTier[] = ["small", "medium", "large"];
 
 async function resolveFigmaFile(): Promise<Pick<WizardState, "figmaUrl" | "fileKey">> {
   const existingKey = process.env.FIGMA_FILE_KEY?.trim();
@@ -300,6 +302,7 @@ async function stepDiscoverComponents(state: WizardState): Promise<void> {
 
       spinner.stop("Step 3/4 — Components scanned");
 
+      await restoreSavedNodeIds(state);
       logCatalogSummary(state);
       return;
     } catch (error) {
@@ -322,7 +325,13 @@ async function stepDiscoverComponents(state: WizardState): Promise<void> {
   p.log.info(
     "No published components found — suggesting common small components (Button, Badge, Link…)",
   );
+  await restoreSavedNodeIds(state);
   logCatalogSummary(state);
+}
+
+async function restoreSavedNodeIds(state: WizardState): Promise<void> {
+  const previous = await loadWizardState(ROOT);
+  mergeSavedNodeIds(state.catalog, previous?.catalog);
 }
 
 function logCatalogSummary(state: WizardState): void {
@@ -332,89 +341,83 @@ function logCatalogSummary(state: WizardState): void {
     p.log.info(`File: ${state.fileName}`);
   }
   p.log.info(
-    `Catalog: ${state.catalog.length} components — Small: ${grouped.small.length}, Medium: ${grouped.medium.length}, Large: ${grouped.large.length}`,
+    `Optional names from file: ${state.catalog.length} — Small: ${grouped.small.length}, Medium: ${grouped.medium.length}, Large: ${grouped.large.length}`,
   );
 
   if (grouped.small.length > 0) {
     p.log.info(
-      `Small (build first): ${grouped.small.map((c) => c.name).join(", ")}`,
+      `You can type any of these in Step 4 (or any other name): ${grouped.small.map((c) => c.name).join(", ")}`,
     );
   }
 }
 
-function sortByTier(catalog: CatalogEntry[]): CatalogEntry[] {
-  const tierOrder = { small: 0, medium: 1, large: 2 };
-  return [...catalog].sort(
-    (a, b) =>
-      tierOrder[a.tier] - tierOrder[b.tier] || a.name.localeCompare(b.name),
-  );
+function upsertNamedComponent(state: WizardState, name: string): CatalogEntry {
+  const existing = findByName(state.catalog, name);
+  if (existing) return existing;
+
+  const entry = createNamedEntry(name);
+  state.catalog.push(entry);
+  return entry;
 }
 
-function pickActiveTier(
-  grouped: Record<ComponentTier, CatalogEntry[]>,
-): ComponentTier {
-  for (const tier of TIER_ORDER) {
-    if (grouped[tier].length > 0) return tier;
-  }
-  return "small";
-}
-
-function showProgress(catalog: CatalogEntry[], built: Set<string>): void {
-  const total = catalog.length;
-  const done = catalog.filter((c) => built.has(c.name)).length;
-  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-  const filled = Math.floor(pct / 10);
-  const bar = "█".repeat(filled) + "░".repeat(10 - filled);
-
-  const grouped = groupByTier(catalog);
-  const tierCounts = TIER_ORDER.map((tier) => {
-    const tierTotal = grouped[tier].length;
-    const tierDone = grouped[tier].filter((c) => built.has(c.name)).length;
-    return `${tierLabel(tier).split(" ")[0]} ${tierDone}/${tierTotal}`;
-  }).join(" · ");
-
-  p.log.info(`Progress: [${bar}] ${done}/${total} (${pct}%) — ${tierCounts}`);
-}
-
-async function stepAutomationMode(): Promise<AutomationMode | null> {
-  p.note(
-    [
-      "Guided (recommended): you pick components one at a time — small items like Button, Badge, and Link first.",
-      "",
-      "Fully automated: builds every discovered component without review.",
-      "  • May miss edge-case variants or Figma-only states",
-      "  • Uses more AI tokens with no checkpoint between components",
-    ].join("\n"),
-    "Component build mode",
-  );
-
-  const mode = await p.select({
-    message: "How should components be built?",
-    options: [
-      {
-        value: "guided" as const,
-        label: "Guide me — I pick components (recommended)",
-      },
-      {
-        value: "automated" as const,
-        label: "Fully automated — build all discovered components",
-      },
-    ],
-    initialValue: "guided",
+async function promptComponentName(): Promise<string | null> {
+  const value = await p.text({
+    message: "Component name (becomes src/components/<Name>/)",
+    placeholder: "Button",
+    validate(input) {
+      if (!input?.trim()) return "Name is required";
+      if (!toComponentName(input)) return "Enter a name like Button";
+    },
   });
 
-  if (p.isCancel(mode)) {
-    p.cancel("Setup cancelled.");
-    process.exit(0);
+  if (p.isCancel(value)) return null;
+  return toComponentName(value);
+}
+
+async function promptComponentNodeUrl(
+  state: WizardState,
+  component: CatalogEntry,
+): Promise<string | null> {
+  const savedUrl =
+    component.nodeUrl ??
+    (component.nodeId ? toFigmaNodeUrl(state.fileKey, component.nodeId) : undefined);
+
+  p.note(
+    [
+      "Paste ONE link: the component set, or the parent frame that groups related sets.",
+      "Example: Chip + Small Chip + Chiplink → one Chip with size/kind variants.",
+      "Do not copy a single Default pill. Right-click → Copy link to selection (?node-id=).",
+    ].join("\n"),
+    `${component.name} node link`,
+  );
+
+  const value = await p.text({
+    message: `Figma node link for ${component.name}`,
+    placeholder: "https://www.figma.com/design/...?node-id=12-34",
+    initialValue: savedUrl,
+    validate(input) {
+      if (!input) return "Link is required";
+      return validateComponentNodeUrl(input, state.fileKey);
+    },
+  });
+
+  if (p.isCancel(value)) {
+    return null;
   }
 
-  return mode as AutomationMode;
+  const parsed = assertComponentNodeUrl(value, state.fileKey);
+  component.nodeId = parsed.nodeId;
+  component.nodeUrl = parsed.url;
+  return parsed.url;
 }
 
 async function buildSingleComponent(
   state: WizardState,
   component: CatalogEntry,
+  componentUrl: string,
 ): Promise<boolean> {
+  await persistWizardState(state, await getBuiltComponentNames(ROOT));
+
   const spinner = p.spinner();
   spinner.start(
     `Building ${component.name} (component + Storybook + unit tests) via Cursor Agent…`,
@@ -423,12 +426,12 @@ async function buildSingleComponent(
   const result = await runComponentViaMcp({
     root: ROOT,
     component,
-    figmaUrl: state.figmaUrl,
+    figmaUrl: componentUrl,
     fileName: state.fileName,
   });
 
   if (result.success) {
-    spinner.stop(`${component.name} built`);
+    spinner.stop(`${component.name} built → src/components/${component.name}/`);
     p.log.success(result.message);
     return true;
   }
@@ -456,118 +459,59 @@ async function persistWizardState(
   });
 }
 
-async function stepAutomatedBuild(state: WizardState): Promise<number> {
-  const built = await getBuiltComponentNames(ROOT);
-  const remaining = sortByTier(
-    state.catalog.filter((c) => !built.has(c.name)),
-  );
-
-  if (remaining.length === 0) {
-    p.log.info("All catalog components already exist on disk.");
-    return 0;
-  }
-
-  const proceed = await p.confirm({
-    message: `Build all ${remaining.length} remaining components automatically? This may take a long time and consume significant AI tokens.`,
-    initialValue: false,
-  });
-
-  if (p.isCancel(proceed) || !proceed) {
-    p.log.info("Skipped automated build.");
-    return 0;
-  }
-
-  p.log.info(
-    "Each build includes: React component, Storybook stories, and Vitest unit tests.",
-  );
-
-  let builtThisSession = 0;
-
-  for (const component of remaining) {
-    const ok = await buildSingleComponent(state, component);
-    if (ok) builtThisSession++;
-  }
-
-  const builtNow = await getBuiltComponentNames(ROOT);
-  await persistWizardState(state, builtNow);
-
-  return builtThisSession;
-}
-
-async function stepGuidedBuildLoop(state: WizardState): Promise<number> {
+async function stepNameAndLinkLoop(state: WizardState): Promise<number> {
   p.note(
     [
-      "Start with small components — they compose into larger ones.",
+      "Type the component name, then paste ONE Figma link.",
+      "Name becomes src/components/<Name>/. Example: Chip",
       "",
-      "Each build is a complete package:",
-      "  • React component with cva variants",
-      "  • Storybook CSF 3 stories",
-      "  • Vitest + React Testing Library unit tests",
+      "If Figma splits one family into several diamonds (Chip, Small Chip, Chiplink),",
+      "select the page or parent that contains all of them — even if they sit in sibling",
+      "sections (Chips + Chips with states). They become variants, not extra folders.",
+      "Or select a single diamond if that set is the whole component.",
       "",
-      "Pick one component, or choose “Build all remaining” for the current tier.",
+      "Each build writes .component.tsx, stories, tests, and index.ts.",
+      "Cancel the name prompt or decline “Build another?” to finish.",
     ].join("\n"),
-    "Guided component builder",
+    "Build a component",
   );
 
   let builtThisSession = 0;
 
   while (true) {
+    const name = await promptComponentName();
+    if (!name) break;
+
     const built = await getBuiltComponentNames(ROOT);
-    const remaining = state.catalog.filter((c) => !built.has(c.name));
-
-    if (remaining.length === 0) {
-      p.log.success("All catalog components have been built!");
-      break;
-    }
-
-    showProgress(state.catalog, built);
-
-    const grouped = groupByTier(remaining);
-    const activeTier = pickActiveTier(grouped);
-    const tierRemaining = grouped[activeTier];
-
-    const options: { value: string; label: string; hint?: string }[] =
-      tierRemaining.map((c) => ({
-        value: c.name,
-        label: c.name,
-        hint: c.tier,
-      }));
-
-    if (tierRemaining.length > 1) {
-      options.push({
-        value: "__build_all_tier__",
-        label: `Build all remaining ${activeTier} (${tierRemaining.length})`,
-        hint: tierRemaining.map((c) => c.name).join(", "),
+    if (built.has(name)) {
+      const rebuild = await p.confirm({
+        message: `${name} already exists in src/components/${name}/. Rebuild it?`,
+        initialValue: false,
       });
-    }
-
-    options.push({
-      value: "__skip__",
-      label: "Skip for now — finish wizard",
-    });
-
-    const choice = await p.select({
-      message: `Which ${tierLabel(activeTier).toLowerCase()} to build next?`,
-      options,
-    });
-
-    if (p.isCancel(choice) || choice === "__skip__") {
-      break;
-    }
-
-    if (choice === "__build_all_tier__") {
-      for (const component of tierRemaining) {
-        const ok = await buildSingleComponent(state, component);
-        if (ok) builtThisSession++;
+      if (p.isCancel(rebuild) || !rebuild) {
+        const again = await p.confirm({
+          message: "Build another component?",
+          initialValue: true,
+        });
+        if (p.isCancel(again) || !again) break;
+        continue;
       }
-      continue;
     }
 
-    const component = findByName(state.catalog, choice as string);
-    if (!component) continue;
+    const component = upsertNamedComponent(state, name);
+    const componentUrl = await promptComponentNodeUrl(state, component);
+    if (!componentUrl) {
+      p.log.info(`Skipped ${name} — no component set link.`);
+    } else {
+      const ok = await buildSingleComponent(state, component, componentUrl);
+      if (ok) builtThisSession++;
+    }
 
-    const ok = await buildSingleComponent(state, component);
-    if (ok) builtThisSession++;
+    const again = await p.confirm({
+      message: "Build another component?",
+      initialValue: true,
+    });
+    if (p.isCancel(again) || !again) break;
   }
 
   const builtNow = await getBuiltComponentNames(ROOT);
@@ -586,15 +530,7 @@ async function stepComponentGeneration(
   }
 
   p.log.step("Step 4/4 — Build components from Figma");
-
-  const mode = await stepAutomationMode();
-  if (!mode) return 0;
-
-  if (mode === "automated") {
-    return stepAutomatedBuild(state);
-  }
-
-  return stepGuidedBuildLoop(state);
+  return stepNameAndLinkLoop(state);
 }
 
 async function stepSummary(
@@ -603,21 +539,18 @@ async function stepSummary(
   componentsBuilt: number,
 ): Promise<void> {
   const built = await getBuiltComponentNames(ROOT);
-  const total = state.catalog.length;
-  const done = state.catalog.filter((c) => built.has(c.name)).length;
+  const done = built.size;
 
   p.note(
     [
       `Figma file: ${state.fileName ?? state.fileKey}`,
       `Mode: ${state.authMode === "mcp" ? "Figma MCP (no REST token)" : "REST API + MCP"}`,
       `Tokens: ${tokensSynced ? "synced to src/styles/tokens.css" : "starter only — check CURSOR_API_KEY + Figma MCP"}`,
-      `Components: ${done}/${total} on disk${componentsBuilt > 0 ? ` (${componentsBuilt} built this session)` : ""}`,
+      `Components: ${done} on disk${componentsBuilt > 0 ? ` (${componentsBuilt} built this session)` : ""}`,
       "",
-      done < total && tokensSynced
-        ? "Next: re-run npm run ds:init to continue building remaining components"
-        : tokensSynced
-          ? "Next: npm run storybook → Foundations → Variables to preview synced tokens"
-          : "Fix token sync, then re-run npm run ds:init",
+      tokensSynced
+        ? "Next: npm run storybook, or re-run npm run ds:init to build more (name + set link)"
+        : "Fix token sync, then re-run npm run ds:init",
       "",
       "Prompt files: .cache/figma/prompts/<Component>.md",
     ].join("\n"),
@@ -627,8 +560,8 @@ async function stepSummary(
   p.outro(
     tokensSynced
       ? done > 0
-        ? `Setup complete — tokens synced, ${done}/${total} components built.`
-        : "Setup complete — tokens synced. Re-run ds:init to build components."
+        ? `Setup complete — tokens synced, ${done} component${done === 1 ? "" : "s"} built.`
+        : "Setup complete — tokens synced. Re-run ds:init and type a component name + set link."
       : "Setup finished with token sync pending — add CURSOR_API_KEY and re-run ds:init.",
   );
 }

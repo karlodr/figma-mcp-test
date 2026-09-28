@@ -5,6 +5,7 @@ import { DesignTokens } from "./DesignTokens.component";
 const meta = {
   title: "Foundations/Variables",
   component: DesignTokens,
+  tags: ["autodocs"],
   parameters: {
     layout: "fullscreen",
     backgrounds: { default: "page" },

@@ -6,6 +6,10 @@ import { mergeConfig } from "vite";
 const config: StorybookConfig = {
   stories: ["../src/**/*.stories.@(ts|tsx)"],
   addons: ["@storybook/addon-essentials"],
+  docs: {
+    autodocs: "tag",
+    defaultName: "Docs",
+  },
   framework: {
     name: "@storybook/react-vite",
     options: {},

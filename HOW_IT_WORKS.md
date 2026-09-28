@@ -6,7 +6,7 @@ This document explains the flow of `npm run ds:init` — what happens at each st
 
 ## Overview
 
-The wizard scaffolds a design-system codebase from a Figma file, **syncs design tokens first**, then guides you through building components one at a time (or fully automated) — all from the terminal.
+The wizard scaffolds a design-system codebase from a Figma file, **syncs design tokens first**, then builds components one at a time from a name + component-set link — all from the terminal.
 
 ```
 npm run ds:init
@@ -19,11 +19,11 @@ npm run ds:init
      ├─ Step 1 — Scaffold project folders + starter tokens.css
      ├─ Step 2 — Sync design tokens (Figma variables → src/styles/tokens.css)
      ├─ Step 3 — Scan Figma file for components (REST) or suggest small defaults
-     ├─ Step 4 — Build components (guided loop or fully automated)
+     ├─ Step 4 — Build components (type name + paste one component-set link)
      └─ Summary
 ```
 
-**Design tokens always come before component selection.** Components depend on semantic tokens from `tokens.css`.
+**Design tokens always come before components.** Components depend on semantic tokens from `tokens.css`.
 
 ---
 
@@ -121,7 +121,7 @@ npm run storybook
 
 **Script:** `scripts/ds-init.ts` → `stepDiscoverComponents`
 
-Runs **after** tokens are synced. No manual component entry at this stage.
+Runs **after** tokens are synced. Names are optional hints for Step 4 — you still type the name and paste a set link.
 
 #### REST mode (if `FIGMA_ACCESS_TOKEN` is in `.env.local`)
 
@@ -138,39 +138,16 @@ Runs **after** tokens are synced. No manual component entry at this stage.
 
 ### Step 4/4 — Build components
 
-**Script:** `scripts/ds-init.ts` → `stepComponentGeneration`
+**Script:** `scripts/ds-init.ts` → `stepNameAndLinkLoop`
 
-After tokens are synced, the wizard asks how you want to build components.
+After tokens are synced, type a **name** and paste **one component-set link**. No catalog picker.
 
-#### Mode choice
+1. **Component name** — becomes `src/components/<Name>/` (e.g. `Chip`)
+2. **Figma node link** — one set diamond, or the **parent page/frame** when Figma splits a family into several diamonds (Chip, Small Chip, Chiplink), even across sibling sections. Those become variants of the typed name, not extra folders. Not a single Default pill. `Chips with states` alone is only Chiplink.
+3. Agent builds `.component.tsx`, stories, tests, `index.ts`
+4. **Build another?** — repeat or finish
 
-| Mode | Behavior |
-|------|----------|
-| **Guide me (recommended)** | Interactive loop — you pick one component at a time |
-| **Fully automated** | Builds every remaining catalog component without review (warns about token usage and missed edge cases) |
-
-#### Guided loop
-
-1. Shows a **progress bar**: `[████░░░░░░] 2/10 (20%) — Small 1/6 · Medium 0/3 · Large 0/1`
-2. Lists **remaining small components first** (Button, Badge, Link, etc.)
-3. Options per round:
-   - Pick a single component → builds it → returns to the same question (built items disappear from the list)
-   - **Build all remaining** for the current tier (e.g. all small)
-   - **Skip for now** — finish wizard
-4. When the small tier is complete, the loop moves to medium, then large
-5. Each build includes a **complete package**:
-   - `Component.component.tsx` — presentational React component with cva variants
-   - `Component.stories.tsx` — Storybook CSF 3
-   - `Component.test.tsx` — Vitest + React Testing Library unit tests
-   - `index.ts` — barrel export
-
-Re-run `npm run ds:init` to continue where you left off — already-built components are detected from disk and excluded from the list.
-
-#### Fully automated
-
-- Confirms before starting (high token usage warning)
-- Builds all remaining components in tier order: small → medium → large
-- Same file package as guided mode (component + stories + tests)
+The URL must include `?node-id=` and belong to the same file used for tokens. A file-only URL is rejected. If `<Name>` already exists, the wizard asks whether to rebuild.
 
 ---
 
@@ -248,7 +225,7 @@ Re-run `npm run ds:init` to continue where you left off — already-built compon
 | Scaffold folders | Yes (Step 1) |
 | Token sync | Yes (Step 2) — always before components |
 | Component discovery | Partial — REST auto-discovers if token + published components exist; otherwise suggested small defaults |
-| Build components | Guided loop or fully automated (Step 4) |
+| Build components | Step 4: type name + paste one component-set link |
 | Unit tests | Included in every component build |
 
 ---
@@ -258,10 +235,11 @@ Re-run `npm run ds:init` to continue where you left off — already-built compon
 | Symptom | Likely cause | Fix |
 |---------|--------------|-----|
 | `Token expired` (403) | `FIGMA_ACCESS_TOKEN` in `.env.local` is stale | Remove the line or generate a new token at Figma Settings → Security (optional — MCP works without it) |
-| Token sync failed | Missing `CURSOR_API_KEY` or Figma MCP not connected | Add key to `.env.local`; connect MCP in Cursor Settings |
+| Token sync failed | Missing `CURSOR_API_KEY`, or the local SDK agent could not see Figma MCP tools | Add key to `.env.local`; connect the Figma **plugin** in Cursor Settings → Tools & MCP; re-run. The wizard inherits that login — it must not pass a bare unauthenticated MCP URL. |
 | `tokens.css` still says "Starter tokens" | Agent didn't finish or couldn't reach Figma | Re-run `npm run figma:sync-tokens-mcp` |
 | Suggested defaults instead of real catalog | No published components in Figma file | Publish components in Figma, or add `FIGMA_ACCESS_TOKEN` for REST discovery |
-| Component build failed | MCP not connected or no node-id for component | Connect MCP; ensure component exists in Figma with a shareable node URL |
+| Component build failed | File link or a single variant pasted instead of the set/family | Select the diamond set, or the parent frame of related sets → Copy link to selection (`?node-id=` required) |
+| Family split into 3 folders | Each diamond was treated as its own component | Type one name (e.g. Chip) and paste the parent frame around Chip + Small Chip + Chiplink |
 
 ---
 
@@ -274,6 +252,6 @@ Re-run `npm run ds:init` to continue where you left off — already-built compon
 5. Step 1: scaffold created
 6. Step 2: tokens synced — takes 1–3 minutes
 7. Step 3: catalog scanned (or small defaults suggested)
-8. Step 4: choose **Guide me** → pick **Button** → built with tests — takes several minutes
-9. Loop returns → pick **Badge** → built
+8. Step 4: type **Button** → paste the Button set (or family frame) link → built with tests
+9. Build another? type **Chip** + the Chips parent-frame link, or finish
 10. Review `src/styles/tokens.css` and `src/components/Button/`, `src/components/Badge/`

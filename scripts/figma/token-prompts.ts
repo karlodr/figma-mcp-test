@@ -31,7 +31,7 @@ Use **Figma MCP** to pull **all** variable collections from the design file and 
 - Any other variable collections present — do not skip non-color tokens
 
 ## Instructions
-1. Connect Figma MCP in Cursor (**Settings → Tools & MCP → figma**) if not already connected
+1. Call Figma MCP \`get_metadata\` / \`get_variable_defs\` directly. If \`GetDynamicTools\` only lists the \`cursor\` namespace, do not abort — Figma tools are still MCP tools.
 2. Use \`get_metadata\` on the file to locate FOUNDATIONS pages (Colors, Typography, Spacing, Grid, etc.)
 3. Call \`get_variable_defs\` on **each** foundations frame that exposes variables — merge results into one flat object
 4. Write merged variable defs to \`.cache/figma/variables.json\` using Figma keys verbatim (\`Collection/path/to/token\`)
@@ -48,6 +48,7 @@ ${mappingSpec}
 :root {
   /* Primitive: Color */
   --primitive-green-500: #4EA32D;
+  --primitive-neutral-white: #FFFFFF;
   /* Primitive: Type */
   --font-family-primary: Inter, sans-serif;
   /* Semantic: Color — Content */
@@ -64,14 +65,38 @@ ${mappingSpec}
   --grid-gutter: 24px;
 }
 
+@layer base {
+  :root {
+    /* Shadcn UI default tokens, replace when design is ready */
+    --background: var(--color-neutral-white);
+    --foreground: var(--color-neutral-900);
+    --card: var(--color-neutral-white);
+    --card-foreground: var(--color-neutral-900);
+    --border: var(--color-neutral-200);
+    --input: var(--color-neutral-200);
+    --ring: var(--color-accent-blue-500);
+    /* Full shadcn variable set is generated. */
+  }
+}
+
 @theme {
   --color-brand-500: var(--primitive-green-500);
-  --font-primary: var(--font-family-primary);
-  --text-body-medium: var(--type-body-medium-size);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-sans: var(--font-family-primary);
+  --text-16: 16px;
+  --leading-24: 24px;
   --spacing-4: var(--spacing-4);
   --radius-sm: var(--radius-sm);
   --breakpoint-md: var(--breakpoint-md);
   --grid-gutter: var(--grid-gutter);
+}
+
+@utility text-body-medium {
+  @apply font-sans text-16 leading-24 font-normal;
 }
 \`\`\`
 

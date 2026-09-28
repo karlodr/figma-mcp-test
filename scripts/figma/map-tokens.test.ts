@@ -73,6 +73,7 @@ test("toThemeEntry maps Tailwind v4 namespaces", () => {
     "Semantic: Type/Body/Medium/Size": 16,
     "Spacing/8": 8,
     "Border/Radius/sm": 4,
+    "Border/Width/thin": 1,
     "Breakpoints/md": 768,
     "Grid/Gutter": 24,
   });
@@ -86,9 +87,11 @@ test("toThemeEntry maps Tailwind v4 namespaces", () => {
 
   assert.equal(theme.get("--color-brand-500"), "var(--primitive-green-500)");
   assert.equal(theme.get("--color-content-primary"), "var(--content-primary)");
-  assert.equal(theme.get("--text-body-medium"), "var(--type-body-medium-size)");
+  assert.equal(theme.has("--text-body-medium"), false);
   assert.equal(theme.get("--spacing-8"), "var(--spacing-8)");
   assert.equal(theme.get("--radius-sm"), "var(--radius-sm)");
+  assert.equal(theme.get("--border-width-thin"), "var(--border-width-thin)");
+  assert.equal(theme.has("--color-border-width-thin"), false);
   assert.equal(theme.get("--breakpoint-md"), "var(--breakpoint-md)");
   assert.equal(theme.get("--grid-gutter"), "var(--grid-gutter)");
 });
@@ -113,10 +116,20 @@ test("generateTokensCss includes layout and typography sections", async () => {
   assert.match(css, /\/\* Border \*\//);
   assert.match(css, /\/\* Breakpoints \*\//);
   assert.match(css, /\/\* Grid \*\//);
+  assert.match(css, /@layer base \{/);
+  assert.match(css, /\/\* Shadcn UI default tokens, replace when design is ready \*\//);
+  assert.match(css, /--background: #FFFFFF;/);
   assert.match(css, /@theme \{/);
+  assert.match(css, /--color-background: var\(--background\);/);
+  assert.match(css, /--font-sans: var\(--font-family-primary\);/);
+  assert.match(css, /--text-16: 16px;/);
+  assert.match(css, /--leading-24: 24px;/);
   assert.match(css, /--spacing-4: var\(--spacing-4\);/);
   assert.match(css, /--radius-sm: var\(--radius-sm\);/);
   assert.match(css, /--breakpoint-md: var\(--breakpoint-md\);/);
+  assert.match(css, /@utility text-body-medium \{/);
+  assert.match(css, /@apply font-sans text-16 leading-24 font-normal;/);
+  assert.doesNotMatch(css, /--text-body-medium: var\(--type-body-medium-size\);/);
 });
 
 test("line-height tokens use px units not unitless multipliers", () => {

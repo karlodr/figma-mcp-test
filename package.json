@@ -11,7 +11,7 @@
     "figma:sync-tokens-mcp": "tsx scripts/figma/run-sync-tokens-mcp.ts",
     "figma:apply-tokens": "tsx scripts/figma/apply-variable-cache.ts",
     "figma:run-getting-started": "tsx scripts/figma/run-getting-started-cli.ts",
-    "figma:test-mapper": "tsx --test scripts/figma/map-tokens.test.ts",
+    "figma:test-mapper": "tsx --test scripts/figma/*.test.ts",
     "figma:generate-prompts": "tsx scripts/figma/generate-prompts.ts",
     "test": "vitest run",
     "test:watch": "vitest",
