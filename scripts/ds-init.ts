@@ -26,6 +26,7 @@ import {
   toComponentName,
   type CatalogEntry,
 } from "./figma/component-catalog.js";
+import { loadComponentMap } from "./figma/component-map.js";
 import { getBuiltComponentNames } from "./figma/built-components.js";
 import { runComponentViaMcp } from "./figma/run-component-mcp.js";
 import {
@@ -520,6 +521,111 @@ async function stepNameAndLinkLoop(state: WizardState): Promise<number> {
   return builtThisSession;
 }
 
+function upsertMappedComponents(
+  state: WizardState,
+  mappedComponents: CatalogEntry[],
+): void {
+  for (const mapped of mappedComponents) {
+    const existing = findByName(state.catalog, mapped.name);
+    if (existing) {
+      existing.nodeId = mapped.nodeId;
+      existing.nodeUrl = mapped.nodeUrl;
+      existing.description = mapped.description;
+      existing.tier = mapped.tier;
+      existing.isComponentSet = mapped.isComponentSet;
+      continue;
+    }
+
+    state.catalog.push(mapped);
+  }
+}
+
+function progressBar(done: number, total: number): string {
+  const width = 12;
+  const filled = total === 0 ? 0 : Math.round((done / total) * width);
+  return `[${"#".repeat(filled)}${"-".repeat(width - filled)}] ${done}/${total}`;
+}
+
+type BatchBuildSummary = {
+  built: number;
+  failed: string[];
+  skipped: string[];
+};
+
+async function stepMappedComponentBatch(
+  state: WizardState,
+  mappedComponents: CatalogEntry[],
+): Promise<number> {
+  p.note(
+    mappedComponents.map((component) => `• ${component.name}`).join("\n"),
+    "Building components from design-system.components",
+  );
+
+  const builtBefore = await getBuiltComponentNames(ROOT);
+  const existing = mappedComponents.filter((component) => builtBefore.has(component.name));
+  let rebuildExisting = true;
+
+  if (existing.length > 0) {
+    const answer = await p.confirm({
+      message: `${existing.length} mapped component${existing.length === 1 ? "" : "s"} already exist. Rebuild existing components?`,
+      initialValue: false,
+    });
+    rebuildExisting = !p.isCancel(answer) && Boolean(answer);
+  }
+
+  const summary: BatchBuildSummary = {
+    built: 0,
+    failed: [],
+    skipped: [],
+  };
+
+  for (const [index, component] of mappedComponents.entries()) {
+    const position = index + 1;
+    const prefix = `[${position}/${mappedComponents.length}] ${component.name}`;
+
+    if (builtBefore.has(component.name) && !rebuildExisting) {
+      console.log(`${prefix} skipped -> src/components/${component.name}/ already exists`);
+      summary.skipped.push(component.name);
+      console.log(`Progress: ${progressBar(position, mappedComponents.length)}\n`);
+      continue;
+    }
+
+    if (!component.nodeUrl) {
+      console.log(`${prefix} skipped -> missing figma_node_url`);
+      summary.skipped.push(component.name);
+      console.log(`Progress: ${progressBar(position, mappedComponents.length)}\n`);
+      continue;
+    }
+
+    console.log(`${prefix} running Figma MCP agent...`);
+    const ok = await buildSingleComponent(state, component, component.nodeUrl);
+
+    if (ok) {
+      summary.built += 1;
+      console.log(`${prefix} done -> src/components/${component.name}/`);
+    } else {
+      summary.failed.push(component.name);
+      console.log(`${prefix} failed -> see .cache/figma/prompts/${component.name}.md`);
+    }
+
+    console.log(`Progress: ${progressBar(position, mappedComponents.length)}\n`);
+  }
+
+  const builtNow = await getBuiltComponentNames(ROOT);
+  await persistWizardState(state, builtNow);
+
+  p.note(
+    [
+      `${summary.built} built`,
+      `${summary.failed.length} failed${summary.failed.length > 0 ? `: ${summary.failed.join(", ")}` : ""}`,
+      `${summary.skipped.length} skipped${summary.skipped.length > 0 ? `: ${summary.skipped.join(", ")}` : ""}`,
+    ].join("\n"),
+    "Component batch summary",
+  );
+
+  return summary.built;
+}
+
 async function stepComponentGeneration(
   state: WizardState,
   tokensSynced: boolean,
@@ -530,6 +636,27 @@ async function stepComponentGeneration(
   }
 
   p.log.step("Step 4/4 — Build components from Figma");
+  const componentMap = await loadComponentMap(ROOT, state.fileKey);
+
+  if (componentMap.exists) {
+    if (componentMap.errors.length > 0) {
+      throw new Error(
+        [
+          "design-system.components has invalid entries:",
+          ...componentMap.errors.map((error) => `- ${error}`),
+        ].join("\n"),
+      );
+    }
+
+    if (componentMap.entries.length > 0) {
+      upsertMappedComponents(state, componentMap.entries);
+      await persistWizardState(state, await getBuiltComponentNames(ROOT));
+      return stepMappedComponentBatch(state, componentMap.entries);
+    }
+
+    p.log.warn("design-system.components is empty — falling back to manual name/link prompts.");
+  }
+
   return stepNameAndLinkLoop(state);
 }
 

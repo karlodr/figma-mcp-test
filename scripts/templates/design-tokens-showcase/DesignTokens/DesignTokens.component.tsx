@@ -174,6 +174,47 @@ function SemanticColorCard({ token }: { token: DesignToken }) {
   );
 }
 
+function AliasCard({ token }: { token: DesignToken }) {
+  const isColorAlias =
+    token.name !== "--radius" &&
+    (token.name.includes("background") ||
+      token.name.includes("foreground") ||
+      token.name.includes("card") ||
+      token.name.includes("border") ||
+      token.name.includes("ring") ||
+      token.name.includes("primary") ||
+      token.name.includes("accent") ||
+      token.name.includes("muted") ||
+      token.name.includes("destructive") ||
+      token.name.includes("chart") ||
+      token.name.includes("sidebar"));
+
+  return (
+    <div
+      style={{
+        borderRadius: 12,
+        border: "1px solid var(--border-tertiary, #ccc)",
+        background: "var(--surface-page, #fff)",
+        overflow: "hidden",
+      }}
+    >
+      {isColorAlias ? (
+        <div
+          style={{
+            height: 56,
+            background: `var(${token.name})`,
+            borderBottom: "1px solid var(--border-tertiary, #ccc)",
+          }}
+        />
+      ) : null}
+      <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 4 }}>
+        <span style={{ ...mono, color: "var(--content-primary)" }}>{shortName(token.name)}</span>
+        <span style={{ ...mono, color: "var(--content-tertiary)" }}>{token.value}</span>
+      </div>
+    </div>
+  );
+}
+
 function SpacingRow({ token }: { token: DesignToken }) {
   return (
     <div
@@ -538,12 +579,75 @@ function TokenRow({ token }: { token: DesignToken }) {
   );
 }
 
+function UtilityRow({ token }: { token: DesignToken }) {
+  return (
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: "180px 1fr",
+        gap: 16,
+        padding: "14px 0",
+        borderBottom: "1px solid var(--border-tertiary, #eee)",
+        alignItems: "center",
+      }}
+    >
+      <span style={{ ...mono, color: "var(--content-primary)" }}>{token.name}</span>
+      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <span className={token.name} style={{ color: "var(--content-primary)" }}>
+          The quick brown fox jumps over the lazy dog
+        </span>
+        <span style={{ ...mono, color: "var(--content-tertiary)" }}>{token.value}</span>
+      </div>
+    </div>
+  );
+}
+
+function ModePreview({ modes }: { modes: string[] }) {
+  const displayModes = modes.length > 0 ? modes : ["single mode only"];
+
+  return (
+    <SectionShell id="theme-modes" title="Modes and themes" count={displayModes.length}>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+          gap: 16,
+        }}
+      >
+        {displayModes.map((modeName) => (
+          <div
+            key={modeName}
+            style={{
+              borderRadius: 12,
+              border: "1px solid var(--border-tertiary, #ccc)",
+              background: "var(--background, var(--surface-page, #fff))",
+              color: "var(--foreground, var(--content-primary, #1a1a1a))",
+              padding: 16,
+              minHeight: 96,
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "space-between",
+            }}
+          >
+            <span style={{ fontSize: 13, fontWeight: 600, textTransform: "capitalize" }}>{modeName}</span>
+            <span style={{ ...mono, color: "var(--muted-foreground, var(--content-tertiary))" }}>
+              {modes.length > 0 ? "Detected in tokens.css" : "No dark/theme selector found"}
+            </span>
+          </div>
+        ))}
+      </div>
+    </SectionShell>
+  );
+}
+
 export function DesignTokens({ className }: DesignTokensProps) {
   const parsed = parseTokensCss(tokensCss);
   const sections = consolidateSections(parsed.sections);
   const totalVariables =
     parsed.sections.reduce((sum, section) => sum + section.tokens.length, 0) +
-    parsed.themeMappings.length;
+    parsed.baseTokens.length +
+    parsed.themeMappings.length +
+    parsed.typographyUtilities.length;
 
   return (
     <div style={page} className={className}>
@@ -614,6 +718,22 @@ export function DesignTokens({ className }: DesignTokensProps) {
           ),
         )}
 
+        {parsed.baseTokens.length > 0 ? (
+          <SectionShell id="shadcn-aliases" title="Shadcn aliases" count={parsed.baseTokens.length}>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))",
+                gap: 16,
+              }}
+            >
+              {parsed.baseTokens.map((token) => (
+                <AliasCard key={token.name} token={token} />
+              ))}
+            </div>
+          </SectionShell>
+        ) : null}
+
         {parsed.themeMappings.length > 0 ? (
           <SectionShell
             id="theme-mappings"
@@ -648,6 +768,22 @@ export function DesignTokens({ className }: DesignTokensProps) {
             </div>
           </SectionShell>
         ) : null}
+
+        {parsed.typographyUtilities.length > 0 ? (
+          <SectionShell
+            id="typography-utilities"
+            title="Typography utilities"
+            count={parsed.typographyUtilities.length}
+          >
+            <div style={{ display: "flex", flexDirection: "column" }}>
+              {parsed.typographyUtilities.map((utility) => (
+                <UtilityRow key={utility.name} token={utility} />
+              ))}
+            </div>
+          </SectionShell>
+        ) : null}
+
+        <ModePreview modes={parsed.modes} />
       </div>
     </div>
   );

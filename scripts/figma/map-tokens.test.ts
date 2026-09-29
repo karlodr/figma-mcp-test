@@ -127,9 +127,27 @@ test("generateTokensCss includes layout and typography sections", async () => {
   assert.match(css, /--spacing-4: var\(--spacing-4\);/);
   assert.match(css, /--radius-sm: var\(--radius-sm\);/);
   assert.match(css, /--breakpoint-md: var\(--breakpoint-md\);/);
-  assert.match(css, /@utility text-body-medium \{/);
-  assert.match(css, /@apply font-sans text-16 leading-24 font-normal;/);
+  assert.match(css, /@utility text-body \{/);
+  assert.match(css, /@apply font-sans text-16 leading-24;/);
   assert.doesNotMatch(css, /--text-body-medium: var\(--type-body-medium-size\);/);
+});
+
+test("typography utilities omit weight-specific names and classes", () => {
+  const css = generateTokensCss(mapMcpVariableDefsToTokens({
+    "Semantic: Type/Mobile/Heading/2XL/Semibold/Size": 28,
+    "Semantic: Type/Mobile/Heading/2XL/Semibold/Line height": 36,
+    "Semantic: Type/Mobile/Heading/2XL/Semibold/Letter spacing": -1,
+    "Semantic: Type/Mobile/Heading/2XL/Semibold/Weight": 600,
+    "Semantic: Type/Desktop/Heading/2XL/Semibold/Size": 40,
+    "Semantic: Type/Desktop/Heading/2XL/Semibold/Line height": 48,
+    "Semantic: Type/Desktop/Heading/2XL/Semibold/Letter spacing": -1,
+    "Semantic: Type/Desktop/Heading/2XL/Semibold/Weight": 600,
+  }));
+
+  assert.match(css, /@utility text-heading-2xl \{/);
+  assert.match(css, /@apply font-sans text-28 leading-36 -tracking-1 lg:text-40 lg:leading-48 lg:-tracking-1;/);
+  assert.doesNotMatch(css, /text-heading-2xl-semibold/);
+  assert.doesNotMatch(css, /font-semibold/);
 });
 
 test("line-height tokens use px units not unitless multipliers", () => {

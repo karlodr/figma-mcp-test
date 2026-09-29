@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "ds:init": "tsx scripts/ds-init.ts",
+    "ds:doctor": "tsx scripts/ds-doctor.ts",
     "ds:clean": "tsx scripts/ds-clean.ts",
     "figma:test": "tsx scripts/figma/test-connection.ts",
     "figma:sync-tokens": "tsx scripts/figma/sync-tokens.ts",

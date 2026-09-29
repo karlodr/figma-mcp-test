@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Starter tokens — replace via Figma MCP (see .cache/figma/prompts/SyncTokens.md) */
+/* Starter placeholder tokens only — replace via Figma MCP before generating production components. */
 
 :root {
   /* Primitive: Color */
@@ -150,6 +150,6 @@
   --spacing-8: var(--spacing-8);
 }
 
-@utility text-body-medium {
-  @apply font-sans text-16 leading-24 font-normal;
+@utility text-body {
+  @apply font-sans text-16 leading-24;
 }

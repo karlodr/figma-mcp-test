@@ -571,6 +571,18 @@ type TypeStyle = {
   desktop: TypeStyleDeclaration;
 };
 
+const TYPE_WEIGHT_SEGMENTS = new Set([
+  "thin",
+  "light",
+  "regular",
+  "normal",
+  "medium",
+  "semibold",
+  "bold",
+  "extrabold",
+  "black",
+]);
+
 function themeVar(
   themeEntries: Map<string, string>,
   candidates: string[],
@@ -673,7 +685,8 @@ function parseSemanticTypeToken(token: MappedToken): {
   const styleParts = parts.slice(0, -1);
   const viewport = styleParts[0]?.toLowerCase();
   const breakpoint: TypeStyleBreakpoint = viewport === "desktop" ? "desktop" : "base";
-  const nameParts = viewport === "desktop" || viewport === "mobile" ? styleParts.slice(1) : styleParts;
+  const nameParts = (viewport === "desktop" || viewport === "mobile" ? styleParts.slice(1) : styleParts)
+    .filter((part) => !TYPE_WEIGHT_SEGMENTS.has(figmaNameToCssSegment(part)));
   const styleName = figmaNameToCssSegment(nameParts.join("/") || styleParts.join("/"));
 
   if (!styleName) return null;
@@ -742,19 +755,6 @@ function addTypographyThemeScales(
   }
 }
 
-function fontWeightClass(value: string): string | null {
-  const weight = Number.parseInt(value, 10);
-  const classes: Record<number, string> = {
-    300: "font-light",
-    400: "font-normal",
-    500: "font-medium",
-    600: "font-semibold",
-    700: "font-bold",
-  };
-
-  return classes[weight] ?? (Number.isFinite(weight) ? `font-[${weight}]` : null);
-}
-
 function textSizeClass(value: string): string | null {
   return isIntegerPx(value) ? `text-${scaleName(pxNumber(value)!)}`
     : `text-[${value}]`;
@@ -777,7 +777,6 @@ function declarationClasses(declaration: TypeStyleDeclaration, prefix = ""): str
   const classes = [
     declaration.size ? textSizeClass(declaration.size) : null,
     declaration["line-height"] ? leadingClass(declaration["line-height"]) : null,
-    declaration.weight ? fontWeightClass(declaration.weight) : null,
     declaration["letter-spacing"] ? trackingClass(declaration["letter-spacing"]) : null,
   ].filter((className): className is string => Boolean(className));
 
@@ -951,7 +950,7 @@ export function buildMappingSpec(): string {
         case "semantic-color":
           return `- **${label}** → \`:root\` as \`--content-*\`, \`--surface-*\`, \`--background-*\`, \`--border-*\`, \`--overlay-*\``;
         case "semantic-type":
-          return `- **${label}** → \`:root\` as \`--type-*\`; composite typography classes as \`@utility text-*\` with supporting \`--text-*\`, \`--leading-*\`, and \`--tracking-*\` theme scales`;
+          return `- **${label}** → \`:root\` as \`--type-*\`; composite scale-only typography classes as \`@utility text-*\` with supporting \`--text-*\`, \`--leading-*\`, and \`--tracking-*\` theme scales; compose weight separately with Tailwind \`font-*\``;
         case "spacing":
           return `- **${label}** → \`:root\` as \`--spacing-*\`; \`@theme\` generates \`p-*\`, \`m-*\`, \`gap-*\` utilities`;
         case "border":

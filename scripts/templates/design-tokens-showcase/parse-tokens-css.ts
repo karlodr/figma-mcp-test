@@ -12,7 +12,10 @@ export type TokenSection = {
 export type ParsedTokensCss = {
   sourceComment?: string;
   sections: TokenSection[];
+  baseTokens: DesignToken[];
   themeMappings: DesignToken[];
+  typographyUtilities: DesignToken[];
+  modes: string[];
 };
 
 export type ColorScale = {
@@ -81,15 +84,53 @@ function parseSections(block: string): TokenSection[] {
   return sections;
 }
 
+function parseTypographyUtilities(css: string): DesignToken[] {
+  const utilities: DesignToken[] = [];
+  const utilityRegex = /@utility\s+(text-[\w-]+)\s*\{([\s\S]*?)\n\}/g;
+  let match: RegExpExecArray | null;
+
+  while ((match = utilityRegex.exec(css)) !== null) {
+    const body = match[2] ?? "";
+    const applyMatch = body.match(/@apply\s+(.+?);/);
+    utilities.push({
+      name: match[1] ?? "text-unknown",
+      value: applyMatch?.[1]?.trim() ?? body.trim(),
+    });
+  }
+
+  return utilities;
+}
+
+function parseModes(css: string): string[] {
+  const modes = new Set<string>();
+  const modeRegex = /(?:\.dark|\[data-theme=["']?([\w-]+)["']?\]|\[data-mode=["']?([\w-]+)["']?\])\s*\{/g;
+  let match: RegExpExecArray | null;
+
+  while ((match = modeRegex.exec(css)) !== null) {
+    if (match[0].startsWith(".dark")) {
+      modes.add("dark");
+      continue;
+    }
+
+    modes.add(match[1] ?? match[2] ?? "custom");
+  }
+
+  return [...modes].sort();
+}
+
 export function parseTokensCss(css: string): ParsedTokensCss {
   const sourceMatch = css.match(/\/\*\s*Synced from Figma:\s*(.+?)\s*\*\//);
   const rootMatch = css.match(/:root\s*\{([\s\S]*?)\n\}/);
+  const baseMatch = css.match(/@layer\s+base\s*\{\s*:root\s*\{([\s\S]*?)\n\s*\}\s*\n\}/);
   const themeMatch = css.match(/@theme\s*\{([\s\S]*?)\n\}/);
 
   return {
     sourceComment: sourceMatch?.[1],
     sections: rootMatch ? parseSections(rootMatch[1] ?? "") : [],
+    baseTokens: baseMatch ? parseBlock(baseMatch[1] ?? "") : [],
     themeMappings: themeMatch ? parseBlock(themeMatch[1] ?? "") : [],
+    typographyUtilities: parseTypographyUtilities(css),
+    modes: parseModes(css),
   };
 }
 

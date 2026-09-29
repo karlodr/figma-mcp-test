@@ -19,11 +19,13 @@ npm run ds:init
      ├─ Step 1 — Scaffold project folders + starter tokens.css
      ├─ Step 2 — Sync design tokens (Figma variables → src/styles/tokens.css)
      ├─ Step 3 — Scan Figma file for components (REST) or suggest small defaults
-     ├─ Step 4 — Build components (type name + paste one component-set link)
+     ├─ Step 4 — Build components (design-system.components, or manual name + link fallback)
      └─ Summary
 ```
 
 **Design tokens always come before components.** Components depend on semantic tokens from `tokens.css`.
+
+Starter/default tokens and fixtures are placeholders only. A real scaffold run should use Figma MCP or REST variables to write `.cache/figma/variables.json`, then generate `src/styles/tokens.css` from that cache.
 
 ---
 
@@ -69,6 +71,8 @@ Creates the project skeleton if missing:
 
 If folders already exist from a prior run, they are skipped.
 
+The starter `tokens.css` is only there so the app and Storybook can boot before Figma sync. Do not treat starter or fixture values as final design tokens.
+
 ---
 
 ### Step 2/4 — Sync design tokens (first)
@@ -98,6 +102,8 @@ Used when REST Variables API is unavailable (most accounts):
 4. Post-processing runs `figma:apply-tokens` logic:
    - `mapMcpVariableDefsToTokens()` parses the JSON
    - `generateTokensCss()` writes `src/styles/tokens.css`
+
+If `.cache/figma/variables.json` is missing or empty, `figma:apply-tokens` has not performed a real sync. Re-run MCP token sync before generating production components.
 
 #### How to tell sync worked
 
@@ -140,7 +146,26 @@ Runs **after** tokens are synced. Names are optional hints for Step 4 — you st
 
 **Script:** `scripts/ds-init.ts` → `stepNameAndLinkLoop`
 
-After tokens are synced, type a **name** and paste **one component-set link**. No catalog picker.
+After tokens are synced, the wizard first looks for a root-level `design-system.components` file. This is the preferred path when you already know which Figma nodes map to code components.
+
+```txt
+component_name: Button
+figma_node_url: https://www.figma.com/design/ABC123/File?node-id=12-34
+
+component_name: Link
+figma_node_url: https://www.figma.com/design/ABC123/File?node-id=56-78
+```
+
+The file is intentionally user-maintained. MCP/REST do not scan or decide which components to generate in this path, because Figma files can be organized differently across teams.
+
+For each entry:
+
+1. `component_name` becomes `src/components/<Name>/`
+2. `figma_node_url` must be a Figma **Copy link to selection** URL with `?node-id=`
+3. The wizard extracts the node id and validates it belongs to the token file
+4. Components build sequentially with progress and a final built/failed/skipped summary
+
+If `design-system.components` is missing or empty, the wizard falls back to the manual flow: type a **name** and paste **one component-set link**.
 
 1. **Component name** — becomes `src/components/<Name>/` (e.g. `Chip`)
 2. **Figma node link** — one set diamond, or the **parent page/frame** when Figma splits a family into several diamonds (Chip, Small Chip, Chiplink), even across sibling sections. Those become variants of the typed name, not extra folders. Not a single Default pill. `Chips with states` alone is only Chiplink.
@@ -200,6 +225,7 @@ The URL must include `?node-id=` and belong to the same file used for tokens. A 
 | `scripts/figma/mcp-agent.ts` | Shared Cursor SDK + MCP runner |
 | `scripts/figma/map-tokens.ts` | Figma variables → CSS + @theme mapper |
 | `scripts/figma/component-catalog.ts` | Tier classification (small/medium/large) |
+| `scripts/figma/component-map.ts` | Parses `design-system.components` into component names + Figma node URLs |
 | `.cache/figma/prompts/<Component>.md` | Per-component generation instructions |
 | `.cache/figma/variables.json` | Raw merged Figma variable defs (cache) |
 | `src/styles/tokens.css` | Synced design tokens (source of truth) |
@@ -212,6 +238,7 @@ The URL must include `?node-id=` and belong to the same file used for tokens. A 
 |---------|-------------|
 | `npm run ds:clean` | Reset generated files for a fresh test |
 | `npm run ds:init` | Full wizard (re-run to continue building) |
+| `npm run ds:doctor` | Check env, token cache, generated CSS, Storybook, and generated components |
 | `npm run figma:sync-tokens-mcp` | Re-sync tokens only |
 | `npm run figma:apply-tokens` | Regenerate `tokens.css` from existing `variables.json` |
 | `npm run figma:generate-prompts -- Button Badge` | Generate component prompt files manually |
@@ -237,9 +264,12 @@ The URL must include `?node-id=` and belong to the same file used for tokens. A 
 | `Token expired` (403) | `FIGMA_ACCESS_TOKEN` in `.env.local` is stale | Remove the line or generate a new token at Figma Settings → Security (optional — MCP works without it) |
 | Token sync failed | Missing `CURSOR_API_KEY`, or the local SDK agent could not see Figma MCP tools | Add key to `.env.local`; connect the Figma **plugin** in Cursor Settings → Tools & MCP; re-run. The wizard inherits that login — it must not pass a bare unauthenticated MCP URL. |
 | `tokens.css` still says "Starter tokens" | Agent didn't finish or couldn't reach Figma | Re-run `npm run figma:sync-tokens-mcp` |
+| `tokens.css` says "Fixture variables" | Test fixture data was generated instead of real Figma variables | Run `npm run figma:sync-tokens-mcp`, then confirm `.cache/figma/variables.json` exists |
+| Unsure if scaffold is healthy | Env, cache, or generated files may be incomplete | Run `npm run ds:doctor` |
 | Suggested defaults instead of real catalog | No published components in Figma file | Publish components in Figma, or add `FIGMA_ACCESS_TOKEN` for REST discovery |
 | Component build failed | File link or a single variant pasted instead of the set/family | Select the diamond set, or the parent frame of related sets → Copy link to selection (`?node-id=` required) |
 | Family split into 3 folders | Each diamond was treated as its own component | Type one name (e.g. Chip) and paste the parent frame around Chip + Small Chip + Chiplink |
+| Component map ignored | `design-system.components` is missing, empty, or invalid | Run `npm run ds:doctor` and fix the reported manifest issue |
 
 ---
 

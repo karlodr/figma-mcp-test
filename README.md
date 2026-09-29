@@ -18,6 +18,22 @@ npm run ds:init              # scaffold → token sync → name + node-link buil
 
 `ds:init` automatically syncs design tokens to `src/styles/tokens.css` via Figma MCP — no manual copy-paste.
 
+Starter tokens and fixtures are placeholders only. Real project colors, spacing, typography, and shadcn aliases should come from Figma variables written to `.cache/figma/variables.json` and then generated into `src/styles/tokens.css`.
+
+### Optional component map
+
+To avoid typing each component name and node link during `ds:init`, add a root-level `design-system.components` file:
+
+```txt
+component_name: Button
+figma_node_url: https://www.figma.com/design/ABC123/File?node-id=12-34
+
+component_name: Link
+figma_node_url: https://www.figma.com/design/ABC123/File?node-id=56-78
+```
+
+Paste full Figma **Copy link to selection** URLs. `ds:init` extracts the node IDs, validates the file, syncs tokens first, then builds mapped components sequentially with progress. No MCP/REST component auto-discovery is used for this path.
+
 ### Optional
 
 - **`FIGMA_ACCESS_TOKEN`** — enables REST auto-discovery of components (not required)
@@ -46,6 +62,7 @@ Or paste a prompt from `.cache/figma/prompts/<Component>.md` into Cursor chat (A
 | Command | Purpose |
 |---------|---------|
 | `npm run ds:init` | Full wizard + **automatic token sync** |
+| `npm run ds:doctor` | Check env, Figma cache, generated tokens, Storybook, and generated component health |
 | `npm run ds:clean` | Wipe generated files for fresh test |
 | `npm run figma:sync-tokens-mcp` | Re-sync all 8 variable collections via MCP |
 | `npm run figma:apply-tokens` | Generate `tokens.css` from `.cache/figma/variables.json` |
@@ -69,6 +86,12 @@ If the message mentions Figma MCP tools being unavailable, the local wizard agen
 
 Cursor Settings → Tools & MCP → Connect **figma** (OAuth once per machine).
 
+### tokens.css still looks like sample data
+
+`scripts/figma/default-tokens.css` and `scripts/figma/fixtures/*` are scaffold/test data only. If `src/styles/tokens.css` says `Starter tokens`, `Fixture variables`, or `.cache/figma/variables.json` is missing, run `npm run figma:sync-tokens-mcp` before using the scaffold for real component work.
+
+Run `npm run ds:doctor` to check the current scaffold state.
+
 ### 0 components discovered
 
 The wizard suggests common small components (Button, Badge, Link…). Add `FIGMA_ACCESS_TOKEN` or publish components in Figma for auto-discovery.
@@ -76,6 +99,8 @@ The wizard suggests common small components (Button, Badge, Link…). Add `FIGMA
 ### Component build needs a name + node link
 
 Step 4 asks for a component **name** (folder name) and one Figma URL. A file link is not enough.
+
+If `design-system.components` exists, Step 4 reads that file and skips the manual name/link prompts.
 
 In Figma, paste either:
 - the **component set** (diamond, full variant matrix), or

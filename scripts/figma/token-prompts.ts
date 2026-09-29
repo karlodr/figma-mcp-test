@@ -38,10 +38,14 @@ Use **Figma MCP** to pull **all** variable collections from the design file and 
 5. Run \`npm run figma:apply-tokens\` to generate \`src/styles/tokens.css\` via \`scripts/figma/map-tokens.ts\`
 6. If \`figma:apply-tokens\` fails, write \`src/styles/tokens.css\` manually using the mapping rules below
 
+Do not use \`scripts/figma/default-tokens.css\` or \`scripts/figma/fixtures/*\` as source data for a real sync. Those files are placeholders/tests only.
+
 ## Mapping rules (\`scripts/figma/map-tokens.ts\`)
 ${mappingSpec}
 
 ## Output structure (\`src/styles/tokens.css\`)
+The values below are examples of the shape only. Real values must come from Figma variables.
+
 \`\`\`css
 @import "tailwindcss";
 
@@ -95,8 +99,8 @@ ${mappingSpec}
   --grid-gutter: var(--grid-gutter);
 }
 
-@utility text-body-medium {
-  @apply font-sans text-16 leading-24 font-normal;
+@utility text-body {
+  @apply font-sans text-16 leading-24;
 }
 \`\`\`
 
@@ -104,6 +108,7 @@ ${mappingSpec}
 - Tailwind CSS v4 (\`@import "tailwindcss"\` + \`@theme\`) — no \`tailwind.config.js\`
 - Never hardcode hex in components — only in \`tokens.css\`
 - Preserve semantic naming (\`text-content-primary\`, \`bg-surface-page\`, \`p-4\`, \`rounded-sm\`)
+- Typography utilities define scale only; compose weight with Tailwind \`font-*\` classes
 - See \`.cursorrules\` for full component conventions
 `;
 }

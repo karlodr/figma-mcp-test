@@ -20,8 +20,20 @@ const SAMPLE_CSS = `
   /* Spacing */
   --spacing-4: 4px;
 }
+@layer base {
+  :root {
+    --background: var(--color-neutral-white);
+    --foreground: var(--color-neutral-900);
+  }
+}
 @theme {
   --color-brand-500: var(--primitive-green-500);
+}
+@utility text-heading-2xl {
+  @apply font-sans text-28 leading-36 -tracking-1;
+}
+.dark {
+  --background: var(--color-neutral-900);
 }
 `;
 
@@ -41,7 +53,10 @@ describe("parseTokensCss", () => {
     expect(parsed.sections).toHaveLength(2);
     expect(parsed.sections[0]?.title).toBe("Primitive: Color");
     expect(parsed.sections[1]?.tokens[0]?.name).toBe("--spacing-4");
+    expect(parsed.baseTokens[0]?.name).toBe("--background");
     expect(parsed.themeMappings[0]?.name).toBe("--color-brand-500");
+    expect(parsed.typographyUtilities[0]?.name).toBe("text-heading-2xl");
+    expect(parsed.modes).toEqual(["dark"]);
   });
 });
 
@@ -52,6 +67,7 @@ describe("DesignTokens", () => {
     expect(screen.getByRole("heading", { name: /design tokens from figma/i })).toBeInTheDocument();
     expect(screen.getAllByText(/src\/styles\/tokens.css/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/^Total$/i)).toBeInTheDocument();
-    expect(screen.getByText("475")).toBeInTheDocument();
+    expect(screen.getByText(/Shadcn aliases/i)).toBeInTheDocument();
+    expect(screen.getByText(/Typography utilities/i)).toBeInTheDocument();
   });
 });
