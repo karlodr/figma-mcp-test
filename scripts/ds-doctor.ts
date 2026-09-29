@@ -51,6 +51,50 @@ function result(severity: Severity, label: string, detail: string): CheckResult 
   return { severity, label, detail };
 }
 
+async function checkFigmaMcpConfig(): Promise<CheckResult> {
+  const raw = await readOptional(join(ROOT, ".cursor/mcp.json"));
+
+  if (!raw) {
+    return result(
+      "fail",
+      "Figma MCP config",
+      "Missing .cursor/mcp.json. Connect Figma in Cursor Settings -> Tools & MCP.",
+    );
+  }
+
+  try {
+    const parsed = JSON.parse(raw) as {
+      mcpServers?: Record<string, { url?: string; command?: string; headers?: Record<string, string> }>;
+    };
+    const figma = parsed.mcpServers?.figma;
+
+    if (!figma) {
+      return result(
+        "fail",
+        "Figma MCP config",
+        "No figma server found in .cursor/mcp.json. Connect Figma in Cursor Settings -> Tools & MCP.",
+      );
+    }
+
+    if (figma.url?.includes("mcp.figma.com") || figma.command) {
+      return result(
+        "pass",
+        "Figma MCP config",
+        "Found figma MCP server config. OAuth/live access is verified when Cursor runs Figma MCP tools.",
+      );
+    }
+
+    return result(
+      "warn",
+      "Figma MCP config",
+      "Found figma MCP entry, but it does not look like the official Figma MCP URL/config.",
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Invalid JSON.";
+    return result("fail", "Figma MCP config", `Could not parse .cursor/mcp.json: ${message}`);
+  }
+}
+
 async function checkEnv(): Promise<CheckResult[]> {
   const envPath = join(ROOT, ".env.local");
   const raw = await readOptional(envPath);
@@ -225,6 +269,7 @@ function icon(severity: Severity): string {
 async function main(): Promise<void> {
   const checks = [
     ...(await checkEnv()),
+    await checkFigmaMcpConfig(),
     await checkVariableCache(),
     ...(await checkTokensCss()),
     await checkComponentMap(),

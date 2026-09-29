@@ -62,7 +62,7 @@ Or paste a prompt from `.cache/figma/prompts/<Component>.md` into Cursor chat (A
 | Command | Purpose |
 |---------|---------|
 | `npm run ds:init` | Full wizard + **automatic token sync** |
-| `npm run ds:doctor` | Check env, Figma cache, generated tokens, Storybook, and generated component health |
+| `npm run ds:doctor` | Check env, Figma MCP config, Figma cache, generated tokens, Storybook, and generated component health |
 | `npm run ds:clean` | Wipe generated files for fresh test |
 | `npm run figma:sync-tokens-mcp` | Re-sync all 8 variable collections via MCP |
 | `npm run figma:apply-tokens` | Generate `tokens.css` from `.cache/figma/variables.json` |
@@ -85,6 +85,8 @@ If the message mentions Figma MCP tools being unavailable, the local wizard agen
 ### Figma MCP not connected
 
 Cursor Settings → Tools & MCP → Connect **figma** (OAuth once per machine).
+
+Run `npm run ds:doctor` to verify this project has a Figma MCP entry in `.cursor/mcp.json`. OAuth/live access is still confirmed when Cursor runs Figma MCP tools.
 
 ### tokens.css still looks like sample data
 
