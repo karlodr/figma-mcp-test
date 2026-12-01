@@ -9,13 +9,12 @@ argument-hint: "<Client name> [figma-file-url]"
 ## 1. Gather inputs (ask only for what's missing)
 - **Client name** (required), e.g. `Acme Corp`. The package name is slugged from it; pass `--slug` to override.
 - **Figma file URL** (recommended): any link into the client's design-system file. Only the file key is kept.
-- **Remove examples?** `Button` and `Checkbox` come from the template. Default: keep them. `/component Button` later rebuilds Button from the client's spec, and `Checkbox` is the reference pattern for Radix-based components. Remove them only if the user wants a clean slate.
 
 ## 2. Preview, then apply
 ```bash
 pnpm setup:client --name "<Client>" --figma "<url>" --dry-run
 ```
-Show the user the planned changes, then run the same command without `--dry-run` (add `--remove-examples` if chosen). It's safe to re-run; it prints "Already set up" when nothing changes.
+Show the user the planned changes, then run the same command without `--dry-run`. It's safe to re-run; it prints "Already set up" when nothing changes.
 
 It writes:
 - `package.json`: `name` and `designSystem.{client, figmaFile}`

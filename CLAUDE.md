@@ -30,7 +30,7 @@ The work is driven from the agent (Claude Code), not from an interactive wizard.
 | `pnpm test:scripts` | Token mapper and Figma URL parser tests (`node:test`) |
 | `pnpm typecheck` / `pnpm lint` | Type and lint checks |
 | `pnpm tokens:build` / `pnpm tokens:check` | Regenerate / verify `src/styles/tokens.css` from `tokens/` |
-| `pnpm setup:client --name "<Client>" [--figma <url>] [--remove-examples] [--dry-run]` | One-time setup of a fresh copy for a client (name, Figma file, example cleanup) |
+| `pnpm setup:client --name "<Client>" [--figma <url>] [--dry-run]` | One-time setup of a fresh copy for a client (name, Figma file) |
 | `pnpm ds:components` | Client, planned (design-system.components) vs built components |
 | `pnpm ds:new <Name> --element <tag>` | Scaffold a component folder (4 files + barrel export) |
 | `pnpm ds:spec <Name>` | Summarise `design/components/<Name>.figma.json` with token → utility mapping |
@@ -45,7 +45,7 @@ src/
 ├── utils/cn.ts
 ├── test/a11y.ts          # expectNoA11yViolations (axe-core) for component tests
 └── components/
-    ├── index.ts          # Barrel. Only app-safe components (no `?raw` imports)
+    ├── index.ts          # Barrel. Only app-safe components (no `?raw` imports). Starts empty
     └── <ComponentName>/
         ├── <ComponentName>.component.tsx   # component, props type, cva variants
         ├── <ComponentName>.stories.tsx     # CSF 3
@@ -67,7 +67,7 @@ scripts/figma/            # Figma URL + design-system.components helpers (with t
 - Components are **presentational only**: no data fetching, routing, global state or business logic. Data and callbacks come in through props.
 - Style only with token utilities generated from `tokens.css` (`bg-background-brand-default`, `text-content-default-default`, `rounded-md`…). No raw hex values and no arbitrary values when a token exists.
 - Must be **WCAG 2.1 AA**: semantic elements, keyboard support, visible focus, labels for icon-only controls, `aria-*` only where native semantics don't cover it.
-- **Interactive widgets use Radix.** Anything with non-trivial keyboard, focus or ARIA behaviour (checkbox, switch, radio group, select, tabs, dialog, popover, tooltip, dropdown menu, accordion…) wraps a primitive from `radix-ui` instead of hand-rolled behaviour. `src/components/Checkbox` is the reference (if `setup:client --remove-examples` deleted it, read it from the template repository): Radix part for behaviour, cva + token utilities for looks, Radix states styled with `aria-checked:`, `data-[state=open]:` and similar variants. Mark these files `"use client"`. shadcn/ui source is a fine starting point to read, but copy it into our folder layout and swap its classes for our tokens.
+- **Interactive widgets use Radix.** Anything with non-trivial keyboard, focus or ARIA behaviour (checkbox, switch, radio group, select, tabs, dialog, popover, tooltip, dropdown menu, accordion…) wraps a primitive from `radix-ui` instead of hand-rolled behaviour. `.claude/skills/component/reference/radix-checkbox.md` is the reference: Radix part for behaviour, cva + token utilities for looks, Radix states styled with `aria-checked:`, `data-[state=open]:` and similar variants. Mark these files `"use client"`. shadcn/ui source is a fine starting point to read, but copy it into our folder layout and swap its classes for our tokens.
 - Every test file includes an axe check: `await expectNoA11yViolations(container)` from `@/test/a11y`. `ds:audit` warns when it's missing. Color contrast can't be checked in jsdom; Storybook's Accessibility panel checks it in a real browser.
 - Don't shadow native HTML attributes with variant props (e.g. use `variant`, not `type`, on a button). `ds:audit` warns about this.
 - Every component ships its stories, tests and `index.ts`, and is added to `src/components/index.ts`.

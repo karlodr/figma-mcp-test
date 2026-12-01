@@ -23,17 +23,16 @@ async function templateFiles(): Promise<ProjectFiles> {
     )}\n`,
     "README.md": "# Design System Starter\n\nA template for client projects.\n",
     "src/app/layout.tsx": `export const metadata: Metadata = {\n  title: "Design System Starter",\n  description: "Starter.",\n};\n`,
-    "src/app/page.tsx": `import { Button } from "@/components";\n\nexport default function HomePage() {\n  return <main><h1 className="text-heading-3xl">Design System Starter</h1><Button>Go</Button></main>;\n}\n`,
-    "src/components/index.ts": `export { Button } from "./Button";\nexport { Checkbox } from "./Checkbox";\n`,
+    "src/app/page.tsx": `export default function HomePage() {\n  return <main><h1 className="text-heading-3xl">Design System Starter</h1></main>;\n}\n`,
     ".env.example": "# Figma file key\nFIGMA_FILE_KEY=\n\nFIGMA_ACCESS_TOKEN=\n",
     ".env.local": undefined,
     "design-system.components": COMPONENT_MAP_TEMPLATE,
   };
 }
 
-function apply(files: ProjectFiles, changes: Record<string, string | null>): ProjectFiles {
+function apply(files: ProjectFiles, changes: Record<string, string>): ProjectFiles {
   const next = { ...files };
-  for (const [path, content] of Object.entries(changes)) next[path] = content ?? undefined;
+  for (const [path, content] of Object.entries(changes)) next[path] = content;
   return next;
 }
 
@@ -50,10 +49,10 @@ test("setEnvValue replaces or appends one key and keeps the rest", () => {
 
 test("parseArgs requires --name and rejects unknown flags", () => {
   assert.throws(() => parseArgs([]), /Usage/);
-  assert.throws(() => parseArgs(["--name", "A", "--force"]), /Unknown option/);
+  assert.throws(() => parseArgs(["--name", "A", "--remove-examples"]), /Unknown option/);
   assert.throws(() => parseArgs(["--name", "--figma", FIGMA]), /--name needs a value/);
   assert.deepEqual(parseArgs(["--name", "Acme", "--figma", FIGMA, "--dry-run"]), {
-    name: "Acme", slug: undefined, figma: FIGMA, removeExamples: false, dryRun: true,
+    name: "Acme", slug: undefined, figma: FIGMA, dryRun: true,
   });
 });
 
@@ -71,7 +70,6 @@ test("planSetup personalises the template and records the Figma file", async () 
   assert.match(changes["README.md"] ?? "", /^# Acme Corp Design System$/m);
   assert.match(changes[".env.local"] ?? "", /^FIGMA_FILE_KEY=AbC123xyz$/m);
   assert.match(changes[".env.local"] ?? "", /FIGMA_ACCESS_TOKEN=/, ".env.local starts from .env.example");
-  assert.ok(!Object.values(changes).includes(null), "examples are kept by default");
 });
 
 test("planSetup is idempotent and can rename the client later", async () => {
@@ -81,14 +79,6 @@ test("planSetup is idempotent and can rename the client later", async () => {
   const renamed = planSetup(files, { name: "Acme Group" });
   assert.match(renamed["src/app/layout.tsx"] ?? "", /Acme Group Design System/);
   assert.equal(JSON.parse(renamed["package.json"] ?? "{}").designSystem.figmaFile, "https://www.figma.com/design/AbC123xyz");
-});
-
-test("--remove-examples deletes example components and leaves a buildable app", async () => {
-  const changes = planSetup(await templateFiles(), { name: "Acme", removeExamples: true });
-  assert.equal(changes["src/components/Button"], null);
-  assert.equal(changes["src/components/Checkbox"], null);
-  assert.match(changes["src/components/index.ts"] ?? "", /^export \{\};$/m);
-  assert.doesNotMatch(changes["src/app/page.tsx"] ?? "", /@\/components/);
 });
 
 test("component list from another Figma file is reset, a matching one is kept", async () => {

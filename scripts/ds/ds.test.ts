@@ -64,6 +64,7 @@ test("addToBarrel adds a sorted export once", () => {
   const barrel = `// Barrel\nexport { Button } from "./Button";\nexport * from "./Tag";\n`;
   const next = addToBarrel(barrel, "Badge");
   assert.equal(next, `// Barrel\nexport * from "./Badge";\nexport { Button } from "./Button";\nexport * from "./Tag";\n`);
+  assert.equal(addToBarrel(`// Barrel\nexport {};\n`, "Badge"), `// Barrel\nexport * from "./Badge";\n`);
   assert.equal(addToBarrel(next, "Badge"), next);
 });
 

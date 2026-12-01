@@ -1,6 +1,5 @@
 /**
- * pnpm setup:client --name "Acme Corp" [--figma <file url>] [--slug acme-corp]
- *                   [--remove-examples] [--dry-run]
+ * pnpm setup:client --name "Acme Corp" [--figma <file url>] [--slug acme-corp] [--dry-run]
  *
  * One-time setup after "Use this template". Non-interactive, safe to re-run.
  *   - package.json: name (slug) + "designSystem": { client, figmaFile }
@@ -8,12 +7,11 @@
  *   - README title
  *   - .env.local: FIGMA_FILE_KEY (created from .env.example when missing)
  *   - design-system.components reset to the empty template (it lists another client's nodes)
- *   - --remove-examples: deletes the example components (Button, Checkbox) and empties the barrel
  *
  * Tokens are left alone: the seed tokens keep the app building until the first
  * `/sync-tokens` replaces them with the client's Figma export.
  */
-import { access, readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { parseFigmaUrl } from "../figma/client.js";
@@ -21,27 +19,24 @@ import { parseFigmaUrl } from "../figma/client.js";
 export const ROOT = join(import.meta.dirname, "../..");
 
 export const TEMPLATE_TITLE = "Design System Starter";
-export const EXAMPLE_COMPONENTS = ["Button", "Checkbox"];
 
 export type SetupOptions = {
   name: string;
   slug?: string;
   figma?: string;
-  removeExamples?: boolean;
 };
 
 /** Files the setup reads. Missing files are `undefined`. */
 export type ProjectFiles = Record<string, string | undefined>;
 
-/** A file to write (string) or delete (null). */
-export type Changes = Record<string, string | null>;
+/** Files to write. */
+export type Changes = Record<string, string>;
 
 export const READ_PATHS = [
   "package.json",
   "README.md",
   "src/app/layout.tsx",
   "src/app/page.tsx",
-  "src/components/index.ts",
   ".env.example",
   ".env.local",
   "design-system.components",
@@ -55,13 +50,6 @@ export const COMPONENT_MAP_TEMPLATE = `# Components to build from Figma, in orde
 # figma_node_url = right-click the component set in Figma → Copy link to selection.
 # For a family split over several sets (Chip, Small Chip…), link the parent frame.
 # \`pnpm ds:components\` shows what is built. \`/component <Name>\` builds one.
-`;
-
-const BARREL_EMPTY = `// Master library barrel export.
-// Only export components that are safe to use in the Next.js app.
-// DesignTokens is a Storybook-only docs component (it imports tokens.css?raw),
-// so it is not exported here. \`pnpm ds:new <Name>\` adds new components below.
-export {};
 `;
 
 export function toSlug(name: string): string {
@@ -85,21 +73,6 @@ export function setEnvValue(env: string, key: string, value: string): string {
 
 function escapeForJsx(text: string): string {
   return text.replace(/[{}<>]/g, (c) => `{"${c}"}`);
-}
-
-function pageWithoutExamples(title: string): string {
-  return `export default function HomePage() {
-  return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center gap-24 p-32">
-      <h1 className="text-heading-3xl">${escapeForJsx(title)}</h1>
-      <p className="text-text-l text-content-default-secondary">
-        Tokens live in <code>src/styles/tokens.css</code>. Components live in{" "}
-        <code>src/components</code>. Run <code>pnpm storybook</code> to browse them.
-      </p>
-    </main>
-  );
-}
-`;
 }
 
 /** Pure: computes every file change. `main()` applies them. */
@@ -141,15 +114,8 @@ export function planSetup(files: ProjectFiles, options: SetupOptions): Changes {
   const readme = files["README.md"];
   if (readme) set("README.md", readme.replace(/^# .*$/m, `# ${title}`));
 
-  // Example components
-  if (options.removeExamples) {
-    for (const component of EXAMPLE_COMPONENTS) changes[`src/components/${component}`] = null;
-    set("src/components/index.ts", BARREL_EMPTY);
-    set("src/app/page.tsx", pageWithoutExamples(title));
-  } else {
-    const page = files["src/app/page.tsx"];
-    if (page) set("src/app/page.tsx", retitle(page).replace(/(<h1[^>]*>)[^<]*(<\/h1>)/, `$1${escapeForJsx(title)}$2`));
-  }
+  const page = files["src/app/page.tsx"];
+  if (page) set("src/app/page.tsx", retitle(page).replace(/(<h1[^>]*>)[^<]*(<\/h1>)/, `$1${escapeForJsx(title)}$2`));
 
   // Component list: entries from the template belong to another client's Figma file.
   const componentMap = files["design-system.components"];
@@ -177,20 +143,19 @@ export function parseArgs(argv: string[]): SetupOptions & { dryRun: boolean } {
     if (!next || next.startsWith("--")) throw new Error(`${flag} needs a value.`);
     return next;
   };
-  const known = new Set(["--name", "--slug", "--figma", "--remove-examples", "--dry-run"]);
+  const known = new Set(["--name", "--slug", "--figma", "--dry-run"]);
   const unknown = argv.filter((a) => a.startsWith("--") && !known.has(a));
   if (unknown.length) throw new Error(`Unknown option(s): ${unknown.join(", ")}`);
   const name = value("--name");
   if (!name) {
     throw new Error(
-      'Usage: pnpm setup:client --name "Acme Corp" [--figma <figma file url>] [--slug acme] [--remove-examples] [--dry-run]',
+      'Usage: pnpm setup:client --name "Acme Corp" [--figma <figma file url>] [--slug acme] [--dry-run]',
     );
   }
   return {
     name,
     slug: value("--slug"),
     figma: value("--figma"),
-    removeExamples: argv.includes("--remove-examples"),
     dryRun: argv.includes("--dry-run"),
   };
 }
@@ -203,21 +168,12 @@ async function main() {
   }
   const changes = planSetup(files, options);
 
-  let applied = 0;
-  for (const [path, content] of Object.entries(changes)) {
-    if (content === null) {
-      const exists = await access(join(ROOT, path)).then(() => true, () => false);
-      if (!exists) continue;
-      applied += 1;
-      console.log(`${options.dryRun ? "would delete" : "✗ deleted"}  ${path}`);
-      if (!options.dryRun) await rm(join(ROOT, path), { recursive: true });
-    } else {
-      applied += 1;
-      console.log(`${options.dryRun ? "would write" : "✓ wrote"}   ${path}`);
-      if (!options.dryRun) await writeFile(join(ROOT, path), content);
-    }
+  const entries = Object.entries(changes);
+  for (const [path, content] of entries) {
+    console.log(`${options.dryRun ? "would write" : "✓ wrote"}  ${path}`);
+    if (!options.dryRun) await writeFile(join(ROOT, path), content);
   }
-  if (applied === 0) console.log("✓ Already set up. Nothing to change.");
+  if (entries.length === 0) console.log("✓ Already set up. Nothing to change.");
 
   console.log(`
 Next steps:

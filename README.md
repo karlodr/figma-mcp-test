@@ -1,6 +1,6 @@
 # Design System Starter
 
-A template for client projects: **Next.js 16 + Tailwind CSS v4**, with design tokens synced from Figma and a tested, documented component library. You drive it from an agent (Claude Code), not a wizard.
+A template for client projects: **Next.js 16 + Tailwind CSS v4**, with design tokens synced from Figma and a tested, documented component library. It ships with **no components**: each client's components are built from their own Figma file with `/component`. The tokens in `tokens/` are placeholders until the first `/sync-tokens`. You drive it from an agent (Claude Code), not a wizard.
 
 ## Start a new client project
 
@@ -17,7 +17,7 @@ pnpm install
 pnpm setup:client --name "Acme Corp" --figma "https://www.figma.com/design/<FILE_KEY>/…"
 ```
 
-Add `--dry-run` to preview, or `--remove-examples` to delete the example `Button` and `Checkbox`.
+Add `--dry-run` to preview.
 
 4. Export the client's Figma variables with the plugin, then `/sync-tokens ~/Downloads/*.tokens.json`.
 5. List components in `design-system.components` and build them with `/component <Name>`.
@@ -43,7 +43,7 @@ Add `--dry-run` to preview, or `--remove-examples` to delete the example `Button
 
 ## Accessibility
 
-- Interactive components are built on **Radix** primitives (`radix-ui`), so keyboard and ARIA behaviour is handled. `Checkbox` is the reference example.
+- Interactive components are built on **Radix** primitives (`radix-ui`), so keyboard and ARIA behaviour is handled. The pattern lives in `.claude/skills/component/reference/radix-checkbox.md`.
 - Every component test runs **axe-core** (`expectNoA11yViolations`), and ESLint runs the full **jsx-a11y** rule set.
 - Storybook's **Accessibility** panel (`@storybook/addon-a11y`) checks each story in a real browser, including colour contrast.
 
