@@ -122,7 +122,7 @@ export function parseTokensCss(css: string): ParsedTokensCss {
   const sourceMatch = css.match(/\/\*\s*Synced from Figma:\s*(.+?)\s*\*\//);
   const rootMatch = css.match(/:root\s*\{([\s\S]*?)\n\}/);
   const baseMatch = css.match(/@layer\s+base\s*\{\s*:root\s*\{([\s\S]*?)\n\s*\}\s*\n\}/);
-  const themeMatch = css.match(/@theme\s*\{([\s\S]*?)\n\}/);
+  const themeMatch = css.match(/@theme(?:\s+inline)?\s*\{([\s\S]*?)\n\}/);
 
   return {
     sourceComment: sourceMatch?.[1],

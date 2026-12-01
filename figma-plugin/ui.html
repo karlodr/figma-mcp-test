@@ -1,0 +1,117 @@
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    margin: 0;
+    padding: 16px;
+    font: 12px/1.5 Inter, system-ui, sans-serif;
+    color: var(--figma-color-text, #1a1a1a);
+    background: var(--figma-color-bg, #fff);
+  }
+  h1 { font-size: 14px; margin: 0 0 4px; }
+  p { margin: 0 0 12px; color: var(--figma-color-text-secondary, #666); }
+  button {
+    font: inherit;
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--figma-color-border, #ccc);
+    background: var(--figma-color-bg, #fff);
+    color: inherit;
+    cursor: pointer;
+  }
+  button.primary {
+    background: var(--figma-color-bg-brand, #0d99ff);
+    color: var(--figma-color-text-onbrand, #fff);
+    border-color: transparent;
+  }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  ul { list-style: none; padding: 0; margin: 12px 0; }
+  li { padding: 8px 0; border-top: 1px solid var(--figma-color-border, #e5e5e5); }
+  li .meta { flex: 1; min-width: 0; }
+  li code { font-weight: 600; }
+  .warn { color: var(--figma-color-text-warning, #b86200); margin-top: 4px; }
+  .error { color: var(--figma-color-text-danger, #e50000); }
+</style>
+
+<h1>Export variables as DTCG tokens</h1>
+<p>Save each file into your project's <code>tokens/</code> folder, then run <code>pnpm tokens:build</code>.</p>
+
+<div class="row">
+  <button class="primary" id="export">Export variables</button>
+  <button id="download-all" hidden>Download all</button>
+</div>
+<div id="status"></div>
+<ul id="files"></ul>
+
+<script>
+  var files = [];
+  var list = document.getElementById("files");
+  var status = document.getElementById("status");
+  var downloadAll = document.getElementById("download-all");
+
+  function download(file) {
+    var blob = new Blob([file.content], { type: "application/json" });
+    var link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = file.name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
+  }
+
+  function copy(text) {
+    var area = document.createElement("textarea");
+    area.value = text;
+    document.body.appendChild(area);
+    area.select();
+    document.execCommand("copy");
+    area.remove();
+  }
+
+  document.getElementById("export").onclick = function () {
+    status.textContent = "Reading variables…";
+    status.className = "";
+    list.innerHTML = "";
+    parent.postMessage({ pluginMessage: { type: "export" } }, "*");
+  };
+
+  downloadAll.onclick = function () {
+    files.forEach(function (file, i) { setTimeout(function () { download(file); }, i * 300); });
+  };
+
+  window.onmessage = function (event) {
+    var msg = event.data.pluginMessage;
+    if (!msg) return;
+
+    if (msg.type === "error") {
+      status.textContent = msg.message;
+      status.className = "error";
+      return;
+    }
+
+    files = msg.files;
+    status.textContent = files.length
+      ? files.length + " collection(s) from “" + msg.fileName + "”"
+      : "No local variable collections in this file.";
+    downloadAll.hidden = files.length === 0;
+
+    files.forEach(function (file) {
+      var item = document.createElement("li");
+      item.innerHTML =
+        '<div class="row"><div class="meta"><code></code><div></div></div>' +
+        '<button data-action="copy">Copy</button><button data-action="download">Download</button></div>';
+      item.querySelector("code").textContent = file.name;
+      item.querySelector(".meta div").textContent =
+        file.collection + " · " + file.count + " tokens · " + file.modes + " mode(s)";
+      file.warnings.forEach(function (w) {
+        var warn = document.createElement("div");
+        warn.className = "warn";
+        warn.textContent = "⚠ " + w;
+        item.appendChild(warn);
+      });
+      item.querySelector('[data-action="copy"]').onclick = function () { copy(file.content); };
+      item.querySelector('[data-action="download"]').onclick = function () { download(file); };
+      list.appendChild(item);
+    });
+  };
+</script>

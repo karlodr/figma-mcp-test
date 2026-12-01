@@ -1,0 +1,17 @@
+{
+  "primitives": {
+    "$description": "Primitive palette. Seeded from the previous tokens.css; replace with the Figma export.",
+    "brand": {
+      "500": {
+        "$type": "color",
+        "$value": "#9629CC"
+      }
+    },
+    "neutral": {
+      "900": {
+        "$type": "color",
+        "$value": "#1A1A1A"
+      }
+    }
+  }
+}

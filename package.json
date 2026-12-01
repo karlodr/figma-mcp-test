@@ -5,7 +5,7 @@
   "type": "module",
   "packageManager": "pnpm@10.13.1",
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=22.0.0"
   },
   "scripts": {
     "dev": "next dev",
@@ -15,10 +15,12 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:scripts": "tsx --test scripts/figma/*.test.ts",
+    "test:scripts": "tsx --test \"scripts/**/*.test.ts\"",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
-    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm test:scripts"
+    "check": "pnpm tokens:check && pnpm typecheck && pnpm lint && pnpm test && pnpm test:scripts",
+    "tokens:build": "tsx scripts/tokens/build.ts",
+    "tokens:check": "tsx scripts/tokens/build.ts --check"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",
@@ -47,6 +49,7 @@
     "eslint-plugin-storybook": "^10.6.9",
     "jsdom": "^29.1.1",
     "storybook": "^10.6.9",
+    "style-dictionary": "^5.8.0",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.19.2",
     "typescript": "^5.9.3",

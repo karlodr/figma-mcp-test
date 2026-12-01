@@ -1,0 +1,353 @@
+{
+  "semantic": {
+    "$description": "Semantic colours. Seeded from the previous tokens.css; replace with the Figma export.",
+    "background": {
+      "brand": {
+        "default": {
+          "$type": "color",
+          "$value": "{primitives.brand.500}"
+        },
+        "default-hover": {
+          "$type": "color",
+          "$value": "#701F99"
+        },
+        "default-pressed": {
+          "$type": "color",
+          "$value": "#4B1466"
+        },
+        "secondary": {
+          "$type": "color",
+          "$value": "#F1D6FF"
+        },
+        "secondary-hover": {
+          "$type": "color",
+          "$value": "#E4ADFF"
+        }
+      },
+      "default": {
+        "default": {
+          "$type": "color",
+          "$value": "{primitives.neutral.900}"
+        },
+        "default-hover": {
+          "$type": "color",
+          "$value": "#E5E5E5"
+        },
+        "default-pressed": {
+          "$type": "color",
+          "$value": "#CCCCCC"
+        },
+        "secondary": {
+          "$type": "color",
+          "$value": "#F2F2F2"
+        },
+        "secondary-hover": {
+          "$type": "color",
+          "$value": "#D9D9D9"
+        },
+        "tertiary": {
+          "$type": "color",
+          "$value": "#E5E5E5"
+        },
+        "tertiary-hover": {
+          "$type": "color",
+          "$value": "#CCCCCC"
+        }
+      },
+      "disabled": {
+        "disabled": {
+          "$type": "color",
+          "$value": "#BFBFBF"
+        }
+      },
+      "info": {
+        "default": {
+          "$type": "color",
+          "$value": "#3355FF"
+        },
+        "default-hover": {
+          "$type": "color",
+          "$value": "#2944CC"
+        },
+        "default-pressed": {
+          "$type": "color",
+          "$value": "#2944CC"
+        },
+        "secondary": {
+          "$type": "color",
+          "$value": "#D6DDFF"
+        },
+        "secondary-hover": {
+          "$type": "color",
+          "$value": "#ADBBFF"
+        }
+      },
+      "mono": {
+        "default": {
+          "$type": "color",
+          "$value": "{primitives.neutral.900}"
+        },
+        "default-hover": {
+          "$type": "color",
+          "$value": "#4D4D4D"
+        },
+        "default-pressed": {
+          "$type": "color",
+          "$value": "#666666"
+        }
+      },
+      "negative": {
+        "default": {
+          "$type": "color",
+          "$value": "#E50000"
+        },
+        "default-hover": {
+          "$type": "color",
+          "$value": "#B70000"
+        },
+        "default-pressed": {
+          "$type": "color",
+          "$value": "#890000"
+        },
+        "secondary": {
+          "$type": "color",
+          "$value": "#FACCCC"
+        },
+        "secondary-hover": {
+          "$type": "color",
+          "$value": "#F59999"
+        }
+      },
+      "overlay": {
+        "blanket": {
+          "$type": "color",
+          "$value": "#000000"
+        },
+        "overlay": {
+          "$type": "color",
+          "$value": "#000000"
+        },
+        "scrim": {
+          "$type": "color",
+          "$value": "{primitives.neutral.900}"
+        }
+      },
+      "positive": {
+        "default": {
+          "$type": "color",
+          "$value": "#009933"
+        },
+        "default-hover": {
+          "$type": "color",
+          "$value": "#007A29"
+        },
+        "default-pressed": {
+          "$type": "color",
+          "$value": "#005C1F"
+        },
+        "secondary": {
+          "$type": "color",
+          "$value": "#CCEBD6"
+        },
+        "secondary-hover": {
+          "$type": "color",
+          "$value": "#99D6AD"
+        }
+      },
+      "warning": {
+        "default": {
+          "$type": "color",
+          "$value": "#FFB247"
+        },
+        "default-hover": {
+          "$type": "color",
+          "$value": "#CC8E39"
+        },
+        "default-pressed": {
+          "$type": "color",
+          "$value": "#996B2B"
+        },
+        "secondary": {
+          "$type": "color",
+          "$value": "#FFF0DA"
+        },
+        "secondary-hover": {
+          "$type": "color",
+          "$value": "#FFE0B5"
+        }
+      }
+    },
+    "border": {
+      "brand": {
+        "default": {
+          "$type": "color",
+          "$value": "#701F99"
+        },
+        "secondary": {
+          "$type": "color",
+          "$value": "#E4ADFF"
+        },
+        "tertiary": {
+          "$type": "color",
+          "$value": "#F1D6FF"
+        }
+      },
+      "default": {
+        "default": {
+          "$type": "color",
+          "$value": "#E5E5E5"
+        },
+        "inverse": {
+          "$type": "color",
+          "$value": "{primitives.neutral.900}"
+        },
+        "secondary": {
+          "$type": "color",
+          "$value": "#999999"
+        },
+        "tertiary": {
+          "$type": "color",
+          "$value": "#333333"
+        }
+      },
+      "disabled": {
+        "disabled": {
+          "$type": "color",
+          "$value": "#B2B2B2"
+        }
+      },
+      "info": {
+        "default": {
+          "$type": "color",
+          "$value": "#142266"
+        },
+        "secondary": {
+          "$type": "color",
+          "$value": "#2944CC"
+        },
+        "tertiary": {
+          "$type": "color",
+          "$value": "#3355FF"
+        }
+      },
+      "negative": {
+        "default": {
+          "$type": "color",
+          "$value": "#B70000"
+        },
+        "secondary": {
+          "$type": "color",
+          "$value": "#E50000"
+        },
+        "tertiary": {
+          "$type": "color",
+          "$value": "#EA3333"
+        }
+      },
+      "positive": {
+        "positive": {
+          "$type": "color",
+          "$value": "#003D14"
+        },
+        "secondary": {
+          "$type": "color",
+          "$value": "#007A29"
+        },
+        "tertiary": {
+          "$type": "color",
+          "$value": "#009933"
+        }
+      }
+    },
+    "content": {
+      "default": {
+        "default": {
+          "$type": "color",
+          "$value": "{primitives.neutral.900}"
+        },
+        "default-inverse": {
+          "$type": "color",
+          "$value": "{primitives.neutral.900}"
+        },
+        "secondary": {
+          "$type": "color",
+          "$value": "#666666"
+        },
+        "secondary-inverse": {
+          "$type": "color",
+          "$value": "#E5E5E5"
+        },
+        "tertiary": {
+          "$type": "color",
+          "$value": "#999999"
+        },
+        "tertiary-inverse": {
+          "$type": "color",
+          "$value": "#B2B2B2"
+        }
+      },
+      "disabled": {
+        "disabled": {
+          "$type": "color",
+          "$value": "#595959"
+        }
+      },
+      "link": {
+        "default": {
+          "$type": "color",
+          "$value": "{primitives.neutral.900}"
+        },
+        "default-hover": {
+          "$type": "color",
+          "$value": "#4D4D4D"
+        },
+        "default-pressed": {
+          "$type": "color",
+          "$value": "#666666"
+        }
+      },
+      "negative": {
+        "default": {
+          "$type": "color",
+          "$value": "#890000"
+        },
+        "secondary": {
+          "$type": "color",
+          "$value": "#B70000"
+        },
+        "tertiary": {
+          "$type": "color",
+          "$value": "#E50000"
+        }
+      },
+      "positive": {
+        "default": {
+          "$type": "color",
+          "$value": "#003D14"
+        },
+        "secondary": {
+          "$type": "color",
+          "$value": "#007A29"
+        },
+        "tertiary": {
+          "$type": "color",
+          "$value": "#009933"
+        }
+      },
+      "warning": {
+        "default": {
+          "$type": "color",
+          "$value": "#66471C"
+        },
+        "secondary": {
+          "$type": "color",
+          "$value": "#996B2B"
+        },
+        "tertiary": {
+          "$type": "color",
+          "$value": "#CC8E39"
+        }
+      }
+    }
+  }
+}

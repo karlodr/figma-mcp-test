@@ -7,6 +7,13 @@ const eslintConfig = [
   ...nextTs,
   ...storybook.configs["flat/recommended"],
   {
+    // Figma plugin sandbox: plain JS with Figma globals, no build step.
+    files: ["figma-plugin/**/*.js"],
+    languageOptions: {
+      globals: { figma: "readonly", __html__: "readonly" },
+    },
+  },
+  {
     ignores: [
       ".next/**",
       "node_modules/**",
