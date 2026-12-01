@@ -59,7 +59,7 @@ scripts/ds/               # ds:new, ds:audit, ds:spec, ds:components
 scripts/hooks/            # Claude Code hook scripts
 scripts/setup/            # setup:client (one-time client setup, with tests)
 scripts/tokens/           # Style Dictionary build + Tailwind v4 format (with tests)
-scripts/figma/            # Figma URL + design-system.components helpers (with tests)
+scripts/figma/            # Figma URL parser + design-system.components reader (with tests)
 ```
 `src/components/DesignTokens/` is a Storybook-only showcase of every token. It is not exported from the barrel.
 

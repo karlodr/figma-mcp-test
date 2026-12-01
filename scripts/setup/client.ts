@@ -14,7 +14,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { parseFigmaUrl } from "../figma/client.js";
+import { parseFigmaUrl } from "../figma/url.js";
 
 export const ROOT = join(import.meta.dirname, "../..");
 

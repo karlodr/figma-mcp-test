@@ -24,7 +24,7 @@ async function templateFiles(): Promise<ProjectFiles> {
     "README.md": "# Design System Starter\n\nA template for client projects.\n",
     "src/app/layout.tsx": `export const metadata: Metadata = {\n  title: "Design System Starter",\n  description: "Starter.",\n};\n`,
     "src/app/page.tsx": `export default function HomePage() {\n  return <main><h1 className="text-heading-3xl">Design System Starter</h1></main>;\n}\n`,
-    ".env.example": "# Figma file key\nFIGMA_FILE_KEY=\n\nFIGMA_ACCESS_TOKEN=\n",
+    ".env.example": "# Figma file key\nFIGMA_FILE_KEY=\n",
     ".env.local": undefined,
     "design-system.components": COMPONENT_MAP_TEMPLATE,
   };
@@ -69,7 +69,7 @@ test("planSetup personalises the template and records the Figma file", async () 
   assert.match(changes["src/app/page.tsx"] ?? "", /<h1 className="text-heading-3xl">Acme Corp Design System<\/h1>/);
   assert.match(changes["README.md"] ?? "", /^# Acme Corp Design System$/m);
   assert.match(changes[".env.local"] ?? "", /^FIGMA_FILE_KEY=AbC123xyz$/m);
-  assert.match(changes[".env.local"] ?? "", /FIGMA_ACCESS_TOKEN=/, ".env.local starts from .env.example");
+  assert.match(changes[".env.local"] ?? "", /^# Figma file key$/m, ".env.local starts from .env.example");
 });
 
 test("planSetup is idempotent and can rename the client later", async () => {

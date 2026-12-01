@@ -7,7 +7,7 @@
 import { access, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { parseFigmaUrl } from "../figma/client.js";
+import { parseFigmaUrl } from "../figma/url.js";
 import { loadComponentMap } from "../figma/component-map.js";
 import { auditComponent, DOCS_ONLY } from "./audit.js";
 
@@ -32,16 +32,9 @@ export async function clientInfo(): Promise<ClientInfo> {
 }
 
 export async function componentStatus(): Promise<{ components: ComponentStatus[]; errors: string[]; manifest: boolean }> {
-  const map = await loadComponentMap(ROOT);
   const { figmaFile } = await clientInfo();
-  if (figmaFile) {
-    const fileKey = parseFigmaUrl(figmaFile).fileKey;
-    for (const entry of map.entries) {
-      if (entry.nodeUrl && parseFigmaUrl(entry.nodeUrl).fileKey !== fileKey) {
-        map.errors.push(`${entry.name}: link points at another Figma file than package.json designSystem.figmaFile (${figmaFile}).`);
-      }
-    }
-  }
+  // With a client Figma file set, links to any other file are reported as errors.
+  const map = await loadComponentMap(ROOT, figmaFile ? parseFigmaUrl(figmaFile).fileKey : undefined);
   const componentsDir = join(ROOT, "src/components");
   const builtNames = (await readdir(componentsDir, { withFileTypes: true }))
     .filter((e) => e.isDirectory())
