@@ -32,6 +32,7 @@ Add `--dry-run` to preview.
 | `pnpm storybook` | Browse components and tokens at http://localhost:6006 |
 | `pnpm test` | Component tests |
 | `pnpm tokens:build` | Regenerate `tokens.css` from `tokens/*.tokens.json` |
+| `pnpm fonts:sync` | Write `@font-face` rules for the fonts the tokens use (`--google` downloads them first) |
 | `pnpm test:scripts` | Token build, plugin contract and Figma URL tests |
 | `pnpm setup:client` | One-time client setup (see above) |
 | `pnpm ds:components` | Client, and what's planned vs built |

@@ -24,12 +24,14 @@
     "build-storybook": "storybook build",
     "tokens:build": "tsx scripts/tokens/build.ts",
     "tokens:check": "tsx scripts/tokens/build.ts --check",
+    "fonts:sync": "tsx scripts/tokens/fonts.ts",
+    "fonts:check": "tsx scripts/tokens/fonts.ts --check",
     "ds:new": "tsx scripts/ds/new-component.ts",
     "ds:audit": "tsx scripts/ds/audit.ts",
     "ds:spec": "tsx scripts/ds/spec.ts",
     "ds:components": "tsx scripts/ds/components.ts",
     "setup:client": "tsx scripts/setup/client.ts",
-    "check": "pnpm tokens:check && pnpm typecheck && pnpm lint && pnpm ds:audit && pnpm test && pnpm test:scripts"
+    "check": "pnpm tokens:check && pnpm fonts:check && pnpm typecheck && pnpm lint && pnpm ds:audit && pnpm test && pnpm test:scripts"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",

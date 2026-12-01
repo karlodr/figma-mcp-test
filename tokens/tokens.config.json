@@ -1,11 +1,26 @@
 {
   "output": "src/styles/tokens.css",
   "collections": {
-    "primitives": { "title": "Primitive", "prefix": "primitive" },
-    "semantic": { "title": "Semantic" },
-    "typography": { "title": "Typography" },
-    "layout": { "title": "Layout" },
-    "shadcn": { "title": "shadcn bridge", "layer": "base" }
+    "primitives": {
+      "title": "Primitive",
+      "prefix": "primitive"
+    },
+    "semantic": {
+      "title": "Semantic"
+    },
+    "typography": {
+      "title": "Typography"
+    },
+    "layout": {
+      "title": "Layout"
+    },
+    "styles": {
+      "title": "Styles (Figma text and effect styles)"
+    },
+    "shadcn": {
+      "title": "shadcn bridge",
+      "layer": "base"
+    }
   },
   "modeSelector": "[data-theme=\"{mode}\"]",
   "theme": {

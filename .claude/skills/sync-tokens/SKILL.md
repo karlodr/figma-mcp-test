@@ -19,6 +19,7 @@ Each file's root key is a collection slug. For every collection that isn't in `t
 - Add a `prefix` only when its names would collide with another collection (the build fails with "both map to --x" if they do). Primitive palettes normally get `"prefix": "primitive"`.
 - Remove the seed collections (`primitives`, `semantic`, `typography`, `layout`) from the config **and** delete their files once the real export replaces them. Keep `shadcn.tokens.json`.
 - If the type styles live under a different group or viewport names than `typography.group` / `typography.viewports`, update those keys. Breakpoint names must exist as tokens.
+- `styles.tokens.json` (text and effect styles) is already registered as `styles`. If Figma defines typography as **text styles**, those become the `text-*` utilities. Remove the seed `typography` collection so the two don't both define `text-*` (the build fails if they do). Responsive pairs need text style names that start with a viewport name from `typography.viewports` (e.g. `Mobile/…`, `Desktop/…`).
 
 ## 3. Build and review
 ```bash
@@ -34,4 +35,11 @@ Then review the impact before anything else:
 ```bash
 pnpm check
 ```
+Then run `pnpm fonts:sync` (see step 5).
+
+## 5. Fonts
+`pnpm fonts:sync` writes `src/styles/fonts.css` with `@font-face` rules for every font family the tokens use, from files in `public/fonts/<family>/`. Families it reports as missing need font files:
+- **Google Fonts:** ask the user, then run `pnpm fonts:sync --google` (downloads the woff2 files into `public/fonts/`).
+- **Licensed fonts:** ask the user to put the `.woff2` files in `public/fonts/<family-slug>/`, named like `Brand-SemiBoldItalic.woff2`, then run `pnpm fonts:sync`.
+
 Report to the user: which collections and modes were synced, how many tokens were added, removed or renamed, any component changes, and anything that looked wrong in the data (e.g. an "inverse" color identical to its normal color).

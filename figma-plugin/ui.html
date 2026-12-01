@@ -32,11 +32,11 @@
   .error { color: var(--figma-color-text-danger, #e50000); }
 </style>
 
-<h1>Export variables as DTCG tokens</h1>
-<p>Save each file into your project's <code>tokens/</code> folder, then run <code>pnpm tokens:build</code>.</p>
+<h1>Export variables and styles as DTCG tokens</h1>
+<p>One file per variable collection, plus <code>styles.tokens.json</code> for text and effect styles. Then run <code>/sync-tokens</code> in Claude Code.</p>
 
 <div class="row">
-  <button class="primary" id="export">Export variables</button>
+  <button class="primary" id="export">Export variables + styles</button>
   <button id="download-all" hidden>Download all</button>
 </div>
 <div id="status"></div>
@@ -78,7 +78,7 @@
   }
 
   document.getElementById("export").onclick = function () {
-    status.textContent = "Reading variables…";
+    status.textContent = "Reading variables and styles…";
     status.className = "";
     list.innerHTML = "";
     parent.postMessage({ pluginMessage: { type: "export" } }, "*");
@@ -125,8 +125,8 @@
 
     files = msg.files;
     status.textContent = files.length
-      ? files.length + " collection(s) from “" + msg.fileName + "”"
-      : "No local variable collections in this file.";
+      ? files.length + " file(s) from “" + msg.fileName + "”"
+      : "No local variables or styles in this file.";
     downloadAll.hidden = files.length === 0;
 
     files.forEach(function (file) {
@@ -136,7 +136,7 @@
         '<button data-action="copy">Copy</button><button data-action="download">Download</button></div>';
       item.querySelector("code").textContent = file.name;
       item.querySelector(".meta div").textContent =
-        file.collection + " · " + file.count + " tokens · " + file.modes + " mode(s)";
+        file.collection + " · " + (file.summary || file.count + " tokens · " + file.modes + " mode(s)");
       file.warnings.forEach(function (w) {
         var warn = document.createElement("div");
         warn.className = "warn";

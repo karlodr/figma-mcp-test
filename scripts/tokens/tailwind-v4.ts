@@ -6,7 +6,8 @@
  *   [data-theme="x"] { … }          overrides for non-default Figma modes
  *   @layer base { :root { … } }     collections marked `"layer": "base"` (shadcn bridge)
  *   @theme inline { … }             Tailwind namespaces (--color-*, --spacing-*, …)
- *   @utility text-* { … }           responsive typography styles
+ *   @utility text-* { … }           responsive typography: variable-based type groups and
+ *                                   Figma text styles ($type typography), see renderTextStyles
  *
  * Pure function, no I/O, so it can be unit tested without Style Dictionary.
  */
@@ -107,6 +108,11 @@ export function formatValue(value: TokenValue, type?: string): string {
   if (typeof value === "string") return value;
   if (typeof value === "number") return String(value);
 
+  if (Array.isArray(value) && value.every(isRecord)) {
+    // shadow with several layers
+    return value.map((layer) => formatValue(layer, type)).join(", ");
+  }
+
   if (Array.isArray(value)) {
     // fontFamily: ["Montserrat", "Open Sans", "sans-serif"]
     return value
@@ -122,6 +128,8 @@ export function formatValue(value: TokenValue, type?: string): string {
     if (typeof value.value === "number" && typeof value.unit === "string") {
       return `${value.value}${value.unit}`;
     }
+    // shadow layer: { color, offsetX, offsetY, blur, spread, inset? }
+    if ("offsetX" in value && "color" in value) return formatShadowLayer(value, (v) => formatValue(v));
     // color (DTCG 2025.10): { colorSpace, components, alpha?, hex? }
     if (typeof value.hex === "string") {
       const alpha = typeof value.alpha === "number" ? value.alpha : 1;
@@ -130,6 +138,12 @@ export function formatValue(value: TokenValue, type?: string): string {
   }
 
   throw new Error(`Cannot format ${type ?? "token"} value ${JSON.stringify(value)}`);
+}
+
+function formatShadowLayer(layer: Record<string, unknown>, part: (value: unknown, key: string) => string): string {
+  const parts = ["offsetX", "offsetY", "blur", "spread"].map((key) => part(layer[key] ?? 0, key));
+  const css = `${parts.join(" ")} ${part(layer.color, "color")}`;
+  return layer.inset === true ? `inset ${css}` : css;
 }
 
 function numericPx(value: TokenValue): number | null {
@@ -159,9 +173,53 @@ function referenceToVar(raw: TokenValue, ctx: Context): string | null {
   return `var(${cssVarName(target.path, ctx.config)})`;
 }
 
+/** `var(--x)` for a `{reference}`, otherwise the formatted resolved value. */
+function part(original: TokenValue, resolved: TokenValue, ctx: Context): string {
+  return referenceToVar(original, ctx) ?? formatValue(resolved);
+}
+
+/** Shadows keep `var()` for every referenced field (color, offsets…). */
+function shadowCss(token: FlatToken, ctx: Context): string {
+  const originals = Array.isArray(token.original) ? token.original : [token.original];
+  const resolved = Array.isArray(token.value) ? token.value : [token.value];
+  return originals
+    .map((layer, i) => {
+      const original = isRecord(layer) ? layer : {};
+      const value = isRecord(resolved[i]) ? (resolved[i] as Record<string, unknown>) : {};
+      return formatShadowLayer(value, (v, key) => part(original[key], v, ctx));
+    })
+    .join(", ");
+}
+
 /** `var(--x)` when the token is an alias, otherwise the literal value. */
 function cssValue(token: FlatToken, ctx: Context): string {
-  return referenceToVar(token.original, ctx) ?? formatValue(token.value, token.type);
+  const alias = referenceToVar(token.original, ctx);
+  if (alias) return alias;
+  if (token.type === "shadow") return shadowCss(token, ctx);
+  return formatValue(token.value, token.type);
+}
+
+const TYPOGRAPHY_FIELDS: [field: string, cssProperty: string][] = [
+  ["fontFamily", "font-family"],
+  ["fontSize", "font-size"],
+  ["lineHeight", "line-height"],
+  ["letterSpacing", "letter-spacing"],
+  ["fontWeight", "font-weight"],
+  ["fontStyle", "font-style"],
+  ["textTransform", "text-transform"],
+  ["textDecoration", "text-decoration"],
+];
+
+/** A typography token as `[css property, sub-variable name, value]` rows. */
+function typographyParts(token: FlatToken, ctx: Context): [string, string, string][] {
+  const original = isRecord(token.original) ? token.original : {};
+  const value = isRecord(token.value) ? token.value : {};
+  const base = cssVarName(token.path, ctx.config);
+  return TYPOGRAPHY_FIELDS.filter(([field]) => value[field] !== undefined).map(([field, property]) => [
+    property,
+    `${base}-${property}`,
+    part(original[field], value[field], ctx),
+  ]);
 }
 
 function modeValue(token: FlatToken, raw: TokenValue, ctx: Context): string {
@@ -191,6 +249,10 @@ function renderDeclarations(tokens: FlatToken[], ctx: Context, indent: string): 
       if (currentSection) lines.push("");
       lines.push(`${indent}/* ${section} */`);
       currentSection = section;
+    }
+    if (token.type === "typography") {
+      for (const [, name, value] of typographyParts(token, ctx)) lines.push(`${indent}${name}: ${value};`);
+      continue;
     }
     lines.push(`${indent}${cssVarName(token.path, ctx.config)}: ${cssValue(token, ctx)};`);
   }
@@ -266,7 +328,7 @@ function renderTheme(tokens: FlatToken[], ctx: Context): string[] {
   const entries: ThemeEntries = new Map();
 
   for (const token of tokens) {
-    if (isTypographyToken(token, config)) continue;
+    if (isTypographyToken(token, config) || token.type === "typography") continue;
     const ref = `var(${cssVarName(token.path, config)})`;
     const rest = token.path.slice(1).map(slugSegment);
 
@@ -275,7 +337,9 @@ function renderTheme(tokens: FlatToken[], ctx: Context): string[] {
       continue;
     }
 
-    const namespace = groups[token.path[1] ?? ""];
+    // Effect styles from the Figma plugin: shadow/<name> → shadow-<name>, blur/<name> → blur-<name>.
+    const typed = token.type === "shadow" ? "shadow" : rest[0] === "blur" && token.type === "dimension" ? "blur" : undefined;
+    const namespace = groups[token.path[1] ?? ""] ?? typed;
     if (!namespace || rest.length < 2) continue;
     const key = `--${namespace}-${rest.slice(1).join("-")}`;
     // Breakpoints end up in @media queries, which cannot read CSS variables.
@@ -309,12 +373,11 @@ function renderTheme(tokens: FlatToken[], ctx: Context): string[] {
 
 type TypeStyle = Map<string, Map<string, string>>; // viewport → css property → value
 
-function renderTypography(tokens: FlatToken[], ctx: Context): string[] {
+function renderTypography(tokens: FlatToken[], ctx: Context, taken: Set<string>): string[] {
   const typography = ctx.config.typography;
   if (!typography) return [];
 
   const viewports = typography.viewports;
-  const breakpoints = breakpointValues(tokens, ctx.config);
   const styles = new Map<string, TypeStyle>();
 
   for (const token of tokens) {
@@ -343,14 +406,7 @@ function renderTypography(tokens: FlatToken[], ctx: Context): string[] {
     siblings.set(parent, (siblings.get(parent) ?? 0) + 1);
   }
 
-  const orderedViewports = Object.entries(viewports)
-    .map(([name, breakpoint]) => {
-      if (breakpoint === null) return { name, query: null, px: -1 };
-      const value = breakpoints.get(slugSegment(breakpoint));
-      if (!value) throw new Error(`Typography viewport "${name}" uses unknown breakpoint "${breakpoint}"`);
-      return { name, query: `(width >= ${value})`, px: numericPx(value) ?? 0 };
-    })
-    .sort((a, b) => a.px - b.px);
+  const viewportOrder = orderedViewports(tokens, ctx.config);
 
   const fontFamily = typography.fontFamily ? `var(--${typography.fontFamily})` : null;
   const lines: string[] = [];
@@ -361,9 +417,10 @@ function renderTypography(tokens: FlatToken[], ctx: Context): string[] {
     const parent = segments.slice(0, -1).join("-");
     const name = segments.length > 1 && siblings.get(parent) === 1 ? parent : key;
     const style = styles.get(key)!;
+    taken.add(name);
 
     lines.push("", `@utility text-${name} {`);
-    for (const viewport of orderedViewports) {
+    for (const viewport of viewportOrder) {
       const props = style.get(viewport.name);
       if (!props) continue;
       const indent = viewport.query ? "    " : "  ";
@@ -377,6 +434,67 @@ function renderTypography(tokens: FlatToken[], ctx: Context): string[] {
       }
       if (viewport.query) lines.push("", `  @media ${viewport.query} {`, ...body, "  }");
       else lines.push(...body);
+    }
+    lines.push("}");
+  }
+  return lines;
+}
+
+type Viewport = { name: string; query: string | null; px: number };
+
+function orderedViewports(tokens: FlatToken[], config: TokensConfig): Viewport[] {
+  const viewports = config.typography?.viewports ?? {};
+  const breakpoints = breakpointValues(tokens, config);
+  return Object.entries(viewports)
+    .map(([name, breakpoint]) => {
+      if (breakpoint === null) return { name, query: null, px: -1 };
+      const value = breakpoints.get(slugSegment(breakpoint));
+      if (!value) throw new Error(`Typography viewport "${name}" uses unknown breakpoint "${breakpoint}"`);
+      return { name, query: `(width >= ${value})`, px: numericPx(value) ?? 0 };
+    })
+    .sort((a, b) => a.px - b.px);
+}
+
+/**
+ * Figma text styles ($type typography) → `@utility text-<name>`.
+ * Styles named `<viewport>/<name>` (e.g. Mobile/Heading/XL + Desktop/Heading/XL,
+ * viewports from typography.viewports) merge into one responsive utility.
+ */
+function renderTextStyles(tokens: FlatToken[], ctx: Context, taken: Set<string>): string[] {
+  const textTokens = tokens.filter((t) => t.type === "typography");
+  if (textTokens.length === 0) return [];
+  const viewports = orderedViewports(tokens, ctx.config);
+  const viewportNames = new Set(viewports.map((v) => v.name));
+  const styles = new Map<string, Map<string, FlatToken>>(); // utility → viewport → token
+
+  for (const token of textTokens) {
+    const segments = token.path.slice(2).map(slugSegment); // drop collection + group ("text")
+    const viewport = segments.length > 1 && viewportNames.has(segments[0] ?? "") ? segments.shift()! : "";
+    const name = segments.join("-");
+    const style = styles.get(name) ?? new Map<string, FlatToken>();
+    style.set(viewport, token);
+    styles.set(name, style);
+  }
+
+  const lines: string[] = [];
+  for (const name of [...styles.keys()].sort((a, b) => a.localeCompare(b, "en", { numeric: true }))) {
+    if (taken.has(name)) throw new Error(`Two typography sources define text-${name}. Remove one of them.`);
+    taken.add(name);
+    const style = styles.get(name)!;
+    // Base: the unprefixed style, else the smallest viewport. Larger viewports go in @media.
+    const ordered = viewports.filter((v) => style.has(v.name));
+    const baseKey = style.has("") ? "" : (ordered.shift()?.name ?? "");
+    lines.push("", `@utility text-${name} {`);
+    for (const [property, variable] of typographyParts(style.get(baseKey)!, ctx)) {
+      lines.push(`  ${property}: var(${variable});`);
+    }
+    for (const viewport of ordered) {
+      if (!viewport.query || viewport.name === baseKey) continue;
+      lines.push("", `  @media ${viewport.query} {`);
+      for (const [property, variable] of typographyParts(style.get(viewport.name)!, ctx)) {
+        lines.push(`    ${property}: var(${variable});`);
+      }
+      lines.push("  }");
     }
     lines.push("}");
   }
@@ -426,7 +544,9 @@ export function renderTailwindV4(
   }
 
   lines.push(...renderTheme(tokens, ctx));
-  lines.push(...renderTypography(tokens, ctx));
+  const utilities = new Set<string>();
+  lines.push(...renderTypography(tokens, ctx, utilities));
+  lines.push(...renderTextStyles(tokens, ctx, utilities));
 
   return `${lines.join("\n")}\n`;
 }

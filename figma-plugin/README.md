@@ -47,6 +47,8 @@ Exports every **local variable collection** of the open Figma file as a DTCG tok
 | Alias | `{collection.path}` reference |
 | Extra modes | `$extensions["com.figma"].modes` |
 
+It also writes `styles.tokens.json` for the file's local **text styles** (`$type: typography`) and **effect styles** (`$type: shadow`, plus blur radii). See `tokens/README.md` for the CSS they become.
+
 ## Export a component spec
 
 1. Select a component set (or an instance of it, or a frame around a family of sets).

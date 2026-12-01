@@ -1,5 +1,6 @@
 // Exports every local variable collection as a DTCG token file:
 //   <collection-slug>.tokens.json  →  { "<collection-slug>": { …nested by variable name… } }
+// plus local text and effect styles as styles.tokens.json (see exportStyles).
 //
 // - Default mode → $value. Other modes → $extensions["com.figma"].modes.
 // - Aliases → "{collection.path.to.variable}" references.
@@ -175,6 +176,149 @@ async function exportCollections() {
   }
 
   return files;
+}
+
+// ---------------------------------------------------------------------------
+// Styles export: local text styles and effect styles → styles.tokens.json
+//   text/<style path>    $type typography  (font family, size, weight, line height, letter spacing…)
+//   shadow/<style path>  $type shadow      (drop and inner shadows, several layers allowed)
+//   blur/<style path>    $type dimension   (layer blur radius)
+// Values bound to variables become {collection.path} references.
+
+var WEIGHTS = [
+  [/thin|hairline/, 100],
+  [/extra[\s-]?light|ultra[\s-]?light/, 200],
+  [/light/, 300],
+  [/semi[\s-]?bold|demi[\s-]?bold/, 600],
+  [/extra[\s-]?bold|ultra[\s-]?bold|heavy/, 800],
+  [/black/, 900],
+  [/medium/, 500],
+  [/bold/, 700],
+];
+
+function weightFromStyle(style) {
+  var name = String(style || "").toLowerCase();
+  for (var i = 0; i < WEIGHTS.length; i++) {
+    if (WEIGHTS[i][0].test(name)) return WEIGHTS[i][1];
+  }
+  return 400;
+}
+
+function styleAlias(style, key) {
+  return style.boundVariables && style.boundVariables[key] ? style.boundVariables[key] : null;
+}
+
+async function boundOr(style, key, fallback, warnings) {
+  var alias = styleAlias(style, key);
+  if (alias) {
+    var ref = await reference(alias, warnings);
+    if (ref) return ref;
+  }
+  return fallback;
+}
+
+function lineHeightValue(lineHeight) {
+  if (!lineHeight || lineHeight.unit === "AUTO") return "normal";
+  if (lineHeight.unit === "PERCENT") return round(lineHeight.value / 100);
+  return { value: round(lineHeight.value), unit: "px" };
+}
+
+function letterSpacingValue(letterSpacing) {
+  if (!letterSpacing) return { value: 0, unit: "px" };
+  if (letterSpacing.unit === "PERCENT") return { value: round(letterSpacing.value / 100), unit: "em" };
+  return { value: round(letterSpacing.value), unit: "px" };
+}
+
+var TEXT_CASE = { UPPER: "uppercase", LOWER: "lowercase", TITLE: "capitalize" };
+var TEXT_DECORATION = { UNDERLINE: "underline", STRIKETHROUGH: "line-through" };
+
+async function textStyleToken(style, warnings) {
+  var value = {
+    fontFamily: await boundOr(style, "fontFamily", style.fontName.family, warnings),
+    fontSize: await boundOr(style, "fontSize", { value: round(style.fontSize), unit: "px" }, warnings),
+    fontWeight: await boundOr(style, "fontWeight", weightFromStyle(style.fontName.style), warnings),
+    lineHeight: await boundOr(style, "lineHeight", lineHeightValue(style.lineHeight), warnings),
+    letterSpacing: await boundOr(style, "letterSpacing", letterSpacingValue(style.letterSpacing), warnings),
+  };
+  if (/italic|oblique/i.test(style.fontName.style)) value.fontStyle = "italic";
+  if (TEXT_CASE[style.textCase]) value.textTransform = TEXT_CASE[style.textCase];
+  if (TEXT_DECORATION[style.textDecoration]) value.textDecoration = TEXT_DECORATION[style.textDecoration];
+
+  var token = { $type: "typography", $value: value };
+  if (style.description) token.$description = style.description;
+  return token;
+}
+
+async function effectField(effect, key, fallback, warnings) {
+  var alias = effect.boundVariables && effect.boundVariables[key];
+  if (alias) {
+    var ref = await reference(alias, warnings);
+    if (ref) return ref;
+  }
+  return fallback;
+}
+
+async function shadowLayer(effect, warnings) {
+  var layer = {
+    color: await effectField(effect, "color", toHex(effect.color), warnings),
+    offsetX: await effectField(effect, "offsetX", { value: round(effect.offset.x), unit: "px" }, warnings),
+    offsetY: await effectField(effect, "offsetY", { value: round(effect.offset.y), unit: "px" }, warnings),
+    blur: await effectField(effect, "radius", { value: round(effect.radius), unit: "px" }, warnings),
+    spread: await effectField(effect, "spread", { value: round(effect.spread || 0), unit: "px" }, warnings),
+  };
+  if (effect.type === "INNER_SHADOW") layer.inset = true;
+  return layer;
+}
+
+async function exportStyles() {
+  var warnings = [];
+  var tree = { $extensions: { "com.figma": { file: figma.root.name, kind: "styles" } } };
+  var counts = { text: 0, shadow: 0, blur: 0 };
+
+  var textStyles = await figma.getLocalTextStylesAsync();
+  for (var t = 0; t < textStyles.length; t++) {
+    var textStyle = textStyles[t];
+    setPath(tree, ["text"].concat(textStyle.name.split("/").map(slug)), await textStyleToken(textStyle, warnings), warnings);
+    counts.text++;
+  }
+
+  var effectStyles = await figma.getLocalEffectStylesAsync();
+  for (var e = 0; e < effectStyles.length; e++) {
+    var effectStyle = effectStyles[e];
+    var path = effectStyle.name.split("/").map(slug);
+    var visible = effectStyle.effects.filter(function (fx) { return fx.visible !== false; });
+    var shadows = visible.filter(function (fx) { return fx.type === "DROP_SHADOW" || fx.type === "INNER_SHADOW"; });
+    var blurs = visible.filter(function (fx) { return fx.type === "LAYER_BLUR"; });
+    var backgroundBlurs = visible.filter(function (fx) { return fx.type === "BACKGROUND_BLUR"; });
+
+    if (shadows.length > 0) {
+      var layers = [];
+      for (var l = 0; l < shadows.length; l++) layers.push(await shadowLayer(shadows[l], warnings));
+      var shadowToken = { $type: "shadow", $value: layers.length === 1 ? layers[0] : layers };
+      if (effectStyle.description) shadowToken.$description = effectStyle.description;
+      setPath(tree, ["shadow"].concat(path), shadowToken, warnings);
+      counts.shadow++;
+    }
+    var blur = blurs.length > 0 ? blurs[0] : backgroundBlurs[0];
+    if (blur) {
+      var blurToken = { $type: "dimension", $value: await effectField(blur, "radius", { value: round(blur.radius), unit: "px" }, warnings) };
+      if (blur.type === "BACKGROUND_BLUR") blurToken.$extensions = { "com.figma": { backdrop: true } };
+      setPath(tree, ["blur"].concat(path), blurToken, warnings);
+      counts.blur++;
+    }
+    if (shadows.length === 0 && !blur) warnings.push("Effect style " + effectStyle.name + " has no visible effects");
+  }
+
+  var total = counts.text + counts.shadow + counts.blur;
+  return {
+    name: "styles.tokens.json",
+    collection: "Text and effect styles",
+    count: total,
+    modes: 1,
+    summary: counts.text + " text · " + counts.shadow + " shadow · " + counts.blur + " blur",
+    warnings: warnings,
+    content: total > 0 ? JSON.stringify({ styles: tree }, null, 2) + "\n" : null,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -421,6 +565,8 @@ figma.ui.onmessage = async function (message) {
   if (message.type === "export") {
     try {
       var files = await exportCollections();
+      var styles = await exportStyles();
+      if (styles.content) files.push(styles);
       figma.ui.postMessage({ type: "files", files: files, fileName: figma.root.name });
     } catch (error) {
       figma.ui.postMessage({ type: "error", message: String(error && error.message ? error.message : error) });
