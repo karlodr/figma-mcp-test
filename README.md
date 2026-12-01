@@ -33,6 +33,12 @@ cp .env.example .env.local
 | `pnpm check` | Token check, typecheck, lint, audit and all tests |
 | `pnpm build` | Production build |
 
+## Accessibility
+
+- Interactive components are built on **Radix** primitives (`radix-ui`), so keyboard and ARIA behaviour is handled. `Checkbox` is the reference example.
+- Every component test runs **axe-core** (`expectNoA11yViolations`), and ESLint runs the full **jsx-a11y** rule set.
+- Storybook's **Accessibility** panel (`@storybook/addon-a11y`) checks each story in a real browser, including colour contrast.
+
 ## How it fits together
 
 ```
@@ -59,5 +65,5 @@ Hooks keep it honest: generated CSS can't be hand-edited, token edits rebuild au
 - [x] Phase 0: pnpm, Next.js app, Storybook 10, wizard and Cursor SDK removed
 - [x] Phase 1: committed DTCG token files + Style Dictionary build (`pnpm tokens:build`) with theme modes, Figma export plugin
 - [x] Phase 2: Claude Code skills (`/sync-tokens`, `/component`, `/audit`), hooks, `ds:*` scripts, plugin component spec export
-- [ ] Phase 3: accessible primitives (Radix via shadcn), Storybook a11y addon
+- [x] Phase 3: Radix primitives (Checkbox reference), axe checks in every component test, Storybook a11y addon, jsx-a11y lint
 - [ ] Phase 4: `pnpm setup:client` to reset example tokens and components for a new client

@@ -4,6 +4,9 @@ import "../src/app/globals.css";
 const preview: Preview = {
   tags: ["autodocs"],
   parameters: {
+    // axe-core checks in the "Accessibility" panel. "error" makes violations fail
+    // Storybook test runs; switch a story to "todo" only with a written reason.
+    a11y: { test: "error" },
     docs: {
       toc: true,
       canvas: { sourceState: "shown" },

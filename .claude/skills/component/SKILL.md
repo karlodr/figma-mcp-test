@@ -27,16 +27,17 @@ Follow CLAUDE.md §5 (presentational, token utilities only, WCAG 2.1 AA, no nati
 - `State=Hover/Pressed/Focused/Disabled` variants are **not** props. They become `hover:`, `active:`, `focus-visible:` and `disabled:` classes.
 - BOOLEAN props (e.g. "Icon Left") become slot props (`iconLeft?: ReactNode`). TEXT props become `children` or a named prop. INSTANCE_SWAP becomes a `ReactNode` slot.
 - Pick the semantic element: `button`, `a`, `label`, `input`… Extend its `*HTMLAttributes`.
+- **Interactive widget?** (checkbox, switch, radio group, select, tabs, dialog, popover, tooltip, menu, accordion…) Build it on the matching Radix primitive from `radix-ui` and extend `ComponentProps<typeof Primitive.Root>`. Copy the structure of `src/components/Checkbox`: `"use client"`, Radix for behaviour and ARIA, cva + tokens for looks, states styled with `aria-*:` / `data-[state=…]:` variants, and `enabled:` in front of interactive colours so disabled stays disabled.
 
 ## 4. Write the code
 - For a new component, run `pnpm ds:new <Name> --element <tag>` first, then fill in the four generated files.
 - Styling: only utilities that exist for our tokens (`ds:spec` output, `src/styles/tokens.css`). Typography uses the `text-<style>` utilities (e.g. `text-label-m`). No hex values, no default palette, no arbitrary values unless no token fits.
 - Accessibility: visible `focus-visible` ring, `aria-label` required for icon-only controls, `aria-hidden` on decorative icons, `disabled` forwarded natively, sufficient contrast. If the token pair looks low-contrast, say so.
-- Stories: one story per meaningful variant plus an "All variants" grid. Tests: role and name, every variant applies its classes, keyboard interaction where relevant, a native attribute passthrough, and `className` merge.
+- Stories: one story per meaningful variant plus an "All variants" grid. Tests: role and name, every variant applies its classes, keyboard interaction where relevant, a native attribute passthrough, `className` merge, and an axe check (`await expectNoA11yViolations(container)` from `@/test/a11y`).
 - The post-edit hook runs `ds:audit` on every save. Fix what it reports right away.
 
 ## 5. Verify and report
 ```bash
 pnpm check
 ```
-Optionally run `pnpm storybook` and check the story visually against the spec. Report: the props API, the variant mapping table (Figma → prop value), values that had no token, and accessibility notes.
+Optionally run `pnpm storybook` and check the story visually against the spec, and look at its **Accessibility** panel (color contrast is only checked there). Report: the props API, the variant mapping table (Figma → prop value), values that had no token, and accessibility notes.

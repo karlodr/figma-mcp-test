@@ -95,6 +95,8 @@ export const Default: Story = {};
   const test = `import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { expectNoA11yViolations } from "@/test/a11y";
+
 import { ${name} } from "./${name}.component";
 
 describe("${name}", () => {
@@ -106,6 +108,11 @@ describe("${name}", () => {
   it("merges a custom className", () => {
     render(<${name} className="custom">Hello</${name}>);
     expect(screen.getByText("Hello")).toHaveClass("custom");
+  });
+
+  it("has no axe violations", async () => {
+    const { container } = render(<${name}>Hello</${name}>);
+    await expectNoA11yViolations(container);
   });
 });
 `;

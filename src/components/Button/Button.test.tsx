@@ -2,6 +2,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import { expectNoA11yViolations } from "@/test/a11y";
+
 import { Button } from "./Button.component";
 
 describe("Button", () => {
@@ -55,5 +57,17 @@ describe("Button", () => {
     expect(screen.getByTestId("left-icon")).toBeInTheDocument();
     expect(screen.getByTestId("right-icon")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Label" })).toBeInTheDocument();
+  });
+
+  it("has no axe violations, including icon-only use with aria-label", async () => {
+    const { container } = render(
+      <div>
+        <Button>Save</Button>
+        <Button variant="outline" aria-label="Close" iconLeft={<span />}>
+          {null}
+        </Button>
+      </div>,
+    );
+    await expectNoA11yViolations(container);
   });
 });

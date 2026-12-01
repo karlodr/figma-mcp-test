@@ -5,6 +5,7 @@
  *   - required files exist and the component is exported from the barrel
  *   - every class in cva()/cn()/className is a real Tailwind utility for OUR tokens
  *   - no raw hex colors, no default-palette colors (bg-red-500), arbitrary values flagged
+ *   - every test file runs an axe check (expectNoA11yViolations)
  *   - no inline style, no props that shadow native HTML attributes
  */
 import { access, readdir, readFile } from "node:fs/promises";
@@ -190,7 +191,9 @@ export async function auditClasses(component: string, file: string, code: string
       add("error", "default-palette", `"${candidate}" is a Tailwind default color, not a design token.`);
       return;
     }
-    if (candidate.includes("[")) {
+    // Arbitrary values in the utility itself (w-[13px]); variants like
+    // data-[state=open]: are fine, they are how Radix states are styled.
+    if (utility.includes("[")) {
       add("warning", "arbitrary-value", `"${candidate}" uses an arbitrary value. Prefer a token if one exists.`);
     }
   });
@@ -249,6 +252,17 @@ export async function auditComponent(dir: string): Promise<Finding[]> {
       findings.push({
         component: name, file: "src/components/index.ts", severity: "error", rule: "barrel-export",
         message: `${name} is not exported from src/components/index.ts.`,
+      });
+    }
+  }
+
+  const testFile = join(dir, `${name}.test.tsx`);
+  if (!docsOnly && (await exists(testFile))) {
+    const testCode = await readFile(testFile, "utf8");
+    if (!testCode.includes("expectNoA11yViolations")) {
+      findings.push({
+        component: name, file: rel(testFile), severity: "warning", rule: "a11y-test",
+        message: 'No axe check. Add a test that calls expectNoA11yViolations(container) from "@/test/a11y".',
       });
     }
   }
