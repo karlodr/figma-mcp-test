@@ -8,6 +8,10 @@ export type CatalogEntry = {
   description: string;
   tier: ComponentTier;
   isComponentSet: boolean;
+  /** Figma node id (`12:34`) from a pasted Copy link to selection URL. */
+  nodeId?: string;
+  /** Full Figma URL including `?node-id=`. */
+  nodeUrl?: string;
 };
 
 const SMALL_PATTERNS = [
@@ -78,12 +82,23 @@ function inferTier(name: string): ComponentTier {
   return "medium";
 }
 
-function toPascalCase(name: string): string {
+export function toComponentName(name: string): string {
   return name
     .split(/[/\s-]+/)
     .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
     .join("");
+}
+
+export function createNamedEntry(name: string): CatalogEntry {
+  const pascalName = toComponentName(name);
+  return {
+    name: pascalName,
+    key: "mcp",
+    description: "Added by name + node link",
+    tier: inferTier(pascalName),
+    isComponentSet: true,
+  };
 }
 
 export function buildCatalog(
@@ -94,7 +109,7 @@ export function buildCatalog(
 
   for (const comp of Object.values(componentSets)) {
     entries.push({
-      name: toPascalCase(comp.name),
+      name: toComponentName(comp.name),
       key: comp.key,
       description: comp.description,
       tier: inferTier(comp.name),
@@ -106,7 +121,7 @@ export function buildCatalog(
     if (comp.componentSetId) continue;
 
     entries.push({
-      name: toPascalCase(comp.name),
+      name: toComponentName(comp.name),
       key: comp.key,
       description: comp.description,
       tier: inferTier(comp.name),
@@ -142,6 +157,25 @@ export function findByName(
   return catalog.find((e) => e.name.toLowerCase() === normalized);
 }
 
+/** Re-apply node links saved in wizard state after the catalog is rebuilt. */
+export function mergeSavedNodeIds(
+  catalog: CatalogEntry[],
+  saved: CatalogEntry[] | undefined,
+): CatalogEntry[] {
+  if (!saved?.length) return catalog;
+
+  const byName = new Map(saved.map((entry) => [entry.name, entry]));
+
+  for (const entry of catalog) {
+    const previous = byName.get(entry.name);
+    if (!previous?.nodeId) continue;
+    entry.nodeId = previous.nodeId;
+    entry.nodeUrl = previous.nodeUrl ?? entry.nodeUrl;
+  }
+
+  return catalog;
+}
+
 export function buildManualCatalog(names: string[]): CatalogEntry[] {
   const seen = new Set<string>();
 
@@ -149,7 +183,7 @@ export function buildManualCatalog(names: string[]): CatalogEntry[] {
     .map((name) => name.trim())
     .filter(Boolean)
     .map((name) => {
-      const pascalName = toPascalCase(name);
+      const pascalName = toComponentName(name);
       return {
         name: pascalName,
         key: "mcp",

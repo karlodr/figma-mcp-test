@@ -1,0 +1,8 @@
+# Components to build from Figma, in order. One block per component:
+#
+#   component_name: Button
+#   figma_node_url: https://www.figma.com/design/<FILE_KEY>/<File>?node-id=12-34
+#
+# figma_node_url = right-click the component set in Figma → Copy link to selection.
+# For a family split over several sets (Chip, Small Chip…), link the parent frame.
+# `pnpm ds:components` shows what is built. `/component <Name>` builds one.

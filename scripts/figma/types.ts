@@ -79,20 +79,3 @@ export type ParsedFigmaUrl = {
   nodeId?: string;
 };
 
-export type MappedToken = {
-  cssVar: string;
-  value: string;
-  collection: string;
-  collectionKind:
-    | "primitive-color"
-    | "primitive-type"
-    | "semantic-color"
-    | "semantic-type"
-    | "spacing"
-    | "border"
-    | "breakpoints"
-    | "grid"
-    | "other";
-  resolvedType: FigmaVariable["resolvedType"];
-  figmaName: string;
-};

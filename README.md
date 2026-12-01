@@ -1,79 +1,78 @@
-# Figma → Design System Scaffolder
+# Design System Starter
 
-Bootstrap a design system from Figma using **Figma MCP + Cursor AI**. Token sync runs automatically during setup.
+A template for client projects: **Next.js 16 + Tailwind CSS v4**, with design tokens synced from Figma and a tested, documented component library. You drive it from an agent (Claude Code), not a wizard.
 
-## First time from zero
+## Start a new client project
 
-```bash
-npm install
-cp .env.example .env.local   # add CURSOR_API_KEY
-npm run ds:init              # scaffold → token sync → guided component builder
-```
-
-### Required once
-
-1. **`CURSOR_API_KEY`** in `.env.local` — [Cursor Settings → API Keys](https://cursor.com/settings)
-2. **Figma MCP connected** — Cursor Settings → Tools & MCP → Connect **figma**
-3. **Figma file URL** — prompted by `ds:init`, saved as `FIGMA_FILE_KEY`
-
-`ds:init` automatically syncs design tokens to `src/styles/tokens.css` via Figma MCP — no manual copy-paste.
-
-### Optional
-
-- **`FIGMA_ACCESS_TOKEN`** — enables REST auto-discovery of components (not required)
-
----
-
-## Reset for a fresh test
+1. On GitHub, click **Use this template** → create the client's repository.
+2. Clone it, use Node 24 (`nvm use`), then:
 
 ```bash
-npm run ds:clean    # removes src/, .cache/figma/, .env.local
-npm run ds:init
+pnpm install
 ```
 
----
+3. Name the project and link the client's Figma file. In Claude Code, type `/setup-client Acme Corp <figma-url>`, or run:
 
-## After setup
+```bash
+pnpm setup:client --name "Acme Corp" --figma "https://www.figma.com/design/<FILE_KEY>/…"
+```
 
-Re-run `npm run ds:init` to continue building components — already-built items are skipped automatically.
+Add `--dry-run` to preview, or `--remove-examples` to delete the example `Button` and `Checkbox`.
 
-Or paste a prompt from `.cache/figma/prompts/<Component>.md` into Cursor chat (Agent mode).
+4. Export the client's Figma variables with the plugin, then `/sync-tokens ~/Downloads/*.tokens.json`.
+5. List components in `design-system.components` and build them with `/component <Name>`.
 
----
+> **Maintainers:** this repository must have **Settings → General → Template repository** turned on for "Use this template" to appear.
 
-## Commands
+## Everyday commands
 
-| Command | Purpose |
-|---------|---------|
-| `npm run ds:init` | Full wizard + **automatic token sync** |
-| `npm run ds:clean` | Wipe generated files for fresh test |
-| `npm run figma:sync-tokens-mcp` | Re-sync all 8 variable collections via MCP |
-| `npm run figma:apply-tokens` | Generate `tokens.css` from `.cache/figma/variables.json` |
-| `npm run figma:run-getting-started` | Legacy: build first component via `_getting-started.md` |
-| `npm run figma:test-mapper` | Run token mapper unit tests |
-| `npm run figma:generate-prompts -- Button` | Generate more component prompts |
-| `npm run figma:test` | Test optional REST token |
-| `npm run figma:sync-tokens` | REST sync (Enterprise only) |
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Run the Next.js app at http://localhost:3000 |
+| `pnpm storybook` | Browse components and tokens at http://localhost:6006 |
+| `pnpm test` | Component tests |
+| `pnpm tokens:build` | Regenerate `tokens.css` from `tokens/*.tokens.json` |
+| `pnpm test:scripts` | Token build, plugin contract and Figma URL tests |
+| `pnpm setup:client` | One-time client setup (see above) |
+| `pnpm ds:components` | Client, and what's planned vs built |
+| `pnpm ds:new <Name>` | Scaffold a component |
+| `pnpm ds:spec <Name>` | Read a Figma component spec with token mapping |
+| `pnpm ds:audit` | Check components against the design tokens |
+| `pnpm check` | Token check, typecheck, lint, audit and all tests |
+| `pnpm build` | Production build |
 
----
+## Accessibility
 
-## Troubleshooting
+- Interactive components are built on **Radix** primitives (`radix-ui`), so keyboard and ARIA behaviour is handled. `Checkbox` is the reference example.
+- Every component test runs **axe-core** (`expectNoA11yViolations`), and ESLint runs the full **jsx-a11y** rule set.
+- Storybook's **Accessibility** panel (`@storybook/addon-a11y`) checks each story in a real browser, including colour contrast.
 
-### Token sync failed — missing CURSOR_API_KEY
+## How it fits together
 
-Add `CURSOR_API_KEY` to `.env.local` and re-run `npm run ds:init` or `npm run figma:sync-tokens-mcp`.
+```
+Figma variables ──(figma-plugin)──► tokens/*.tokens.json ──(pnpm tokens:build)──► src/styles/tokens.css ──► src/components/*
+                                     DTCG, committed          Style Dictionary          :root + @theme inline
+```
 
-### Figma MCP not connected
+- **Tokens:** see [tokens/README.md](tokens/README.md) and [figma-plugin/README.md](figma-plugin/README.md). Storybook → *Foundations / Variables* shows every token.
+- **Components:** each one lives in `src/components/<Name>/` with its stories and tests. Rules are in [CLAUDE.md](CLAUDE.md).
+- **Component list:** `design-system.components` maps component names to Figma node links.
 
-Cursor Settings → Tools & MCP → Connect **figma** (OAuth once per machine).
+## Working with the agent (Claude Code)
 
-### 0 components discovered
+| Say / type | What happens |
+|---|---|
+| `/setup-client Acme <figma-url>` | Names the project for the client, links the Figma file, guides the first token sync |
+| `/sync-tokens ~/Downloads/*.tokens.json` | Imports a Figma variables export, rebuilds `tokens.css`, reports what changed and which components are affected |
+| `/component Button` | Builds or updates `src/components/Button` from `design/components/Button.figma.json` (exported with the plugin) |
+| `/audit` | Health check: token drift, invalid classes, a11y review, what's left to build |
 
-The wizard suggests common small components (Button, Badge, Link…). Add `FIGMA_ACCESS_TOKEN` or publish components in Figma for auto-discovery.
+Hooks keep it honest: generated CSS can't be hand-edited, token edits rebuild automatically, component edits are audited, and the full check suite must pass before the agent finishes.
 
----
+## Roadmap
 
-## Further reading
-
-- Design system rules: `.cursorrules` or `CLAUDE.md`
-- [Figma MCP Server Guide](https://developers.figma.com/docs/figma-mcp-server/)
+- [x] Phase 0: pnpm, Next.js app, Storybook 10, wizard and Cursor SDK removed
+- [x] Phase 1: committed DTCG token files + Style Dictionary build (`pnpm tokens:build`) with theme modes, Figma export plugin
+- [x] Phase 2: Claude Code skills (`/sync-tokens`, `/component`, `/audit`), hooks, `ds:*` scripts, plugin component spec export
+- [x] Phase 3: Radix primitives (Checkbox reference), axe checks in every component test, Storybook a11y addon, jsx-a11y lint
+- [x] Phase 4: `pnpm setup:client` + `/setup-client` to set up a fresh copy for a client

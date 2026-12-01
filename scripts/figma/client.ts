@@ -27,6 +27,12 @@ export function getFigmaToken(): string {
   return token;
 }
 
+export type ComponentNodeUrl = {
+  fileKey: string;
+  nodeId: string;
+  url: string;
+};
+
 export function parseFigmaUrl(url: string): ParsedFigmaUrl {
   const trimmed = url.trim();
 
@@ -45,11 +51,53 @@ export function parseFigmaUrl(url: string): ParsedFigmaUrl {
   return { fileKey: fileKeyMatch[1], nodeId };
 }
 
+export function toFigmaNodeUrl(fileKey: string, nodeId: string): string {
+  return `https://www.figma.com/design/${fileKey}?node-id=${nodeId.replace(/:/g, "-")}`;
+}
+
+export function assertComponentNodeUrl(
+  url: string,
+  expectedFileKey: string,
+): ComponentNodeUrl {
+  const parsed = parseFigmaUrl(url);
+
+  if (!parsed.nodeId) {
+    throw new Error(
+      "That is the file link. In Figma: select the component → Copy link to selection.",
+    );
+  }
+
+  if (parsed.fileKey !== expectedFileKey) {
+    throw new Error(
+      "That link is a different Figma file than the one used for tokens.",
+    );
+  }
+
+  return {
+    fileKey: parsed.fileKey,
+    nodeId: parsed.nodeId,
+    url: url.trim(),
+  };
+}
+
+export function validateComponentNodeUrl(
+  url: string,
+  expectedFileKey: string,
+): string | undefined {
+  try {
+    assertComponentNodeUrl(url, expectedFileKey);
+    return undefined;
+  } catch (error) {
+    return error instanceof Error ? error.message : "Invalid Figma URL";
+  }
+}
+
 async function figmaFetch<T>(path: string): Promise<T> {
   const res = await fetch(`${FIGMA_API}${path}`, {
     headers: {
       "X-Figma-Token": getFigmaToken(),
     },
+    signal: AbortSignal.timeout(180_000),
   });
 
   const body = await res.text();
