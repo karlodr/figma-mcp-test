@@ -8,6 +8,8 @@ A **template repository** for client projects. Each new client gets their own co
 
 The work is driven from the agent (Claude Code), not from an interactive wizard. Scripts must be deterministic and non-interactive so the agent can run them.
 
+**Template vs client files.** Files listed in `scripts/template/managed.json` (scripts, plugin, skills, hooks, configs, this file) belong to the template and are updated in client copies by `pnpm template:update`. Fix tooling bugs in the template repository, not only in a client copy, or the next update reports them as local edits. Tokens, components, `src/app`, `design/` and the README belong to each client.
+
 ## 2. Core stack
 - **Runtime:** Node 22+ (`.nvmrc` pins 24 LTS).
 - **Package manager:** pnpm only. Never use npm or yarn, and never commit `package-lock.json` or `yarn.lock`.
@@ -33,6 +35,7 @@ The work is driven from the agent (Claude Code), not from an interactive wizard.
 | `pnpm fonts:sync [--google]` / `pnpm fonts:check` | Regenerate / verify `src/styles/fonts.css` (`@font-face` for the fonts the tokens use, from `public/fonts/`). `--google` downloads missing families first: **ask the user before running it** |
 | `pnpm setup:client --name "<Client>" [--figma <url>] [--dry-run]` | One-time setup of a fresh copy for a client (name, Figma file) |
 | `pnpm ds:components` | Client, planned (design-system.components) vs built components |
+| `pnpm template:update [--apply]` | Pull template tooling updates into a client copy (three-way merge of the paths in `scripts/template/managed.json`). Dry run without `--apply` |
 | `pnpm ds:new <Name> --element <tag>` | Scaffold a component folder (4 files + barrel export) |
 | `pnpm ds:spec <Name>` | Summarise `design/components/<Name>.figma.json` with token → utility mapping |
 | `pnpm ds:visual <Name> [--init]` | Screenshot each Figma variant's story and pixel-diff it against `<Name>.figma.png`. Mapping in `<Name>.visual.json`; images in `.cache/visual/<Name>/` |
@@ -61,6 +64,7 @@ design/components/        # <Name>.figma.json + .figma.png (plugin export), <Nam
 scripts/ds/               # ds:new, ds:audit, ds:spec, ds:components
 scripts/hooks/            # Claude Code hook scripts
 scripts/setup/            # setup:client (one-time client setup, with tests)
+scripts/template/         # template:update + managed.json (files the template owns)
 scripts/tokens/           # Style Dictionary build + Tailwind v4 format (with tests)
 scripts/figma/            # Figma URL parser + design-system.components reader (with tests)
 ```
@@ -89,7 +93,7 @@ scripts/figma/            # Figma URL parser + design-system.components reader (
 - Secrets live in `.env.local` (git-ignored). `.env.example` lists the keys.
 
 ## 8. Agent workflow
-- **Skills:** `/setup-client` (new client copy → name, Figma file, first sync), `/sync-tokens` (Figma export → tokens → impact review), `/component <Name>` (spec → code), `/audit` (health check and what's left to build). They live in `.claude/skills/`.
+- **Skills:** `/setup-client` (new client copy → name, Figma file, first sync), `/update-template` (pull template fixes into a client copy), `/sync-tokens` (Figma export → tokens → impact review), `/component <Name>` (spec → code), `/audit` (health check and what's left to build). They live in `.claude/skills/`.
 - **Hooks** (`.claude/settings.json`):
   - Editing `src/styles/tokens.css` or `src/styles/fonts.css` by hand is blocked.
   - Editing `tokens/*.json` rebuilds `tokens.css` and `fonts.css`.

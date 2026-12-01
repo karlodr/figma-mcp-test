@@ -28,7 +28,14 @@ It never touches tokens.
 ## 3. First token sync (no MCP calls)
 Tell the user to export the variables with the plugin (`figma-plugin/README.md`), then run `/sync-tokens <paths>`. The seed tokens (`primitives`, `semantic`, `typography`, `layout`) keep the app building until then. `/sync-tokens` replaces them.
 
-## 4. Verify and report
+## 4. Link the template version
+Commit the setup, then record which template commit this copy came from, so later `/update-template` runs can merge precisely:
+```bash
+pnpm template:update --apply
+```
+On a fresh copy this changes nothing except `package.json` → `template.commit`. Commit that too.
+
+## 5. Verify and report
 ```bash
 pnpm check
 ```

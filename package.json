@@ -11,6 +11,11 @@
     "client": null,
     "figmaFile": null
   },
+  "template": {
+    "repo": "https://github.com/karlodr/figma-mcp-test.git",
+    "ref": "main",
+    "commit": null
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -32,6 +37,7 @@
     "ds:visual": "tsx scripts/ds/visual.ts",
     "ds:components": "tsx scripts/ds/components.ts",
     "setup:client": "tsx scripts/setup/client.ts",
+    "template:update": "tsx scripts/template/update.ts",
     "check": "pnpm tokens:check && pnpm fonts:check && pnpm typecheck && pnpm lint && pnpm ds:audit && pnpm test && pnpm test:scripts"
   },
   "dependencies": {

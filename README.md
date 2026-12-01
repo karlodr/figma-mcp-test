@@ -22,6 +22,16 @@ Add `--dry-run` to preview.
 4. Export the client's Figma variables with the plugin, then `/sync-tokens ~/Downloads/*.tokens.json`.
 5. List components in `design-system.components` and build them with `/component <Name>`.
 
+### Getting template updates into a client copy
+
+Template fixes (scripts, plugin, skills, hooks, configs, dependency bumps) don't reach existing copies by themselves. In the client repo, type `/update-template` in Claude Code, or run:
+
+```bash
+pnpm template:update
+```
+
+That shows what would change. Add `--apply` to write it. It only touches the files listed in `scripts/template/managed.json`, keeps the client's own edits (three-way merge), and never changes tokens, components or the app. The link to the template is `"template"` in `package.json`.
+
 > **Maintainers:** this repository must have **Settings → General → Template repository** turned on for "Use this template" to appear.
 
 ## Everyday commands
@@ -35,6 +45,7 @@ Add `--dry-run` to preview.
 | `pnpm fonts:sync` | Write `@font-face` rules for the fonts the tokens use (`--google` downloads them first) |
 | `pnpm test:scripts` | Token build, plugin contract and Figma URL tests |
 | `pnpm setup:client` | One-time client setup (see above) |
+| `pnpm template:update` | Pull template updates into a client copy (`--apply` to write) |
 | `pnpm ds:components` | Client, and what's planned vs built |
 | `pnpm ds:new <Name>` | Scaffold a component |
 | `pnpm ds:spec <Name>` | Read a Figma component spec with token mapping |
@@ -67,6 +78,7 @@ Figma variables ──(figma-plugin)──► tokens/*.tokens.json ──(pnpm t
 | `/setup-client Acme <figma-url>` | Names the project for the client, links the Figma file, guides the first token sync |
 | `/sync-tokens ~/Downloads/*.tokens.json` | Imports a Figma variables export, rebuilds `tokens.css`, reports what changed and which components are affected |
 | `/component Button` | Builds or updates `src/components/Button` from `design/components/Button.figma.json` (exported with the plugin) |
+| `/update-template` | Pulls template fixes into a client copy and helps resolve conflicts |
 | `/audit` | Health check: token drift, invalid classes, a11y review, what's left to build |
 
 Hooks keep it honest: generated CSS can't be hand-edited, token edits rebuild automatically, component edits are audited, and the full check suite must pass before the agent finishes.
