@@ -238,6 +238,7 @@ The URL must include `?node-id=` and belong to the same file used for tokens. A 
 |---------|-------------|
 | `npm run ds:clean` | Reset generated files for a fresh test |
 | `npm run ds:init` | Full wizard (re-run to continue building) |
+| `npm run ds:check-prereqs` | Quick required key + Figma MCP config check with ✓/✗ output |
 | `npm run ds:doctor` | Check env, Figma MCP config, token cache, generated CSS, Storybook, and generated components |
 | `npm run figma:sync-tokens-mcp` | Re-sync tokens only |
 | `npm run figma:apply-tokens` | Regenerate `tokens.css` from existing `variables.json` |
@@ -263,6 +264,7 @@ The URL must include `?node-id=` and belong to the same file used for tokens. A 
 |---------|--------------|-----|
 | `Token expired` (403) | `FIGMA_ACCESS_TOKEN` in `.env.local` is stale | Remove the line or generate a new token at Figma Settings → Security (optional — MCP works without it) |
 | Token sync failed | Missing `CURSOR_API_KEY`, or the local SDK agent could not see Figma MCP tools | Add key to `.env.local`; connect the Figma **plugin** in Cursor Settings → Tools & MCP; re-run. The wizard inherits that login — it must not pass a bare unauthenticated MCP URL. |
+| Unsure if required keys are ready | `.env.local`, `CURSOR_API_KEY`, `FIGMA_FILE_KEY`, or Figma MCP config may be missing | Run `npm run ds:check-prereqs` |
 | Unsure if Figma MCP is configured | Missing `.cursor/mcp.json` or no `figma` MCP server entry | Run `npm run ds:doctor`; connect Figma in Cursor Settings → Tools & MCP if it reports a failure |
 | `tokens.css` still says "Starter tokens" | Agent didn't finish or couldn't reach Figma | Re-run `npm run figma:sync-tokens-mcp` |
 | `tokens.css` says "Fixture variables" | Test fixture data was generated instead of real Figma variables | Run `npm run figma:sync-tokens-mcp`, then confirm `.cache/figma/variables.json` exists |

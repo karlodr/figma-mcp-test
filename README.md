@@ -62,6 +62,7 @@ Or paste a prompt from `.cache/figma/prompts/<Component>.md` into Cursor chat (A
 | Command | Purpose |
 |---------|---------|
 | `npm run ds:init` | Full wizard + **automatic token sync** |
+| `npm run ds:check-prereqs` | Check required keys and Figma MCP config with ✓/✗ output |
 | `npm run ds:doctor` | Check env, Figma MCP config, Figma cache, generated tokens, Storybook, and generated component health |
 | `npm run ds:clean` | Wipe generated files for fresh test |
 | `npm run figma:sync-tokens-mcp` | Re-sync all 8 variable collections via MCP |
@@ -79,6 +80,8 @@ Or paste a prompt from `.cache/figma/prompts/<Component>.md` into Cursor chat (A
 ### Token sync failed — missing CURSOR_API_KEY
 
 Add `CURSOR_API_KEY` to `.env.local` and re-run `npm run ds:init` or `npm run figma:sync-tokens-mcp`.
+
+Run `npm run ds:check-prereqs` for a quick key/config check before running the full wizard.
 
 If the message mentions Figma MCP tools being unavailable, the local wizard agent could not see the Figma plugin you connected in Cursor chat. Re-run after updating — the wizard now inherits Cursor's connected Figma MCP instead of replacing it with a bare URL.
 

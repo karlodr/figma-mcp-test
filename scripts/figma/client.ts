@@ -97,6 +97,7 @@ async function figmaFetch<T>(path: string): Promise<T> {
     headers: {
       "X-Figma-Token": getFigmaToken(),
     },
+    signal: AbortSignal.timeout(180_000),
   });
 
   const body = await res.text();

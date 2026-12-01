@@ -16,11 +16,34 @@ const ROOT = join(__dirname, "../..");
 dotenv.config({ path: join(ROOT, ".env.local") });
 dotenv.config();
 
-const FILE_KEY = process.argv[2] ?? process.env.FIGMA_FILE_KEY ?? "Xh06cAknlLiQ29obqbve9t";
+const FILE_KEY =
+  process.argv[2] ?? process.env.FIGMA_FILE_KEY ?? "iSIPNvEziFH0OHUhfW21QR";
 
-const FOUNDATION_PAGE_IDS = ["2:12", "164:6", "2:11"];
-/** Frames that expose variable collections via swatch components. */
-const FOUNDATION_FRAME_IDS = ["362:4188", "957:3334", "957:3335"];
+type FoundationConfig = {
+  pages: string[];
+  /** Canvases / frames that mirror get_variable_defs swatch output. */
+  frames: string[];
+};
+
+const FOUNDATION_BY_FILE: Record<string, FoundationConfig> = {
+  iSIPNvEziFH0OHUhfW21QR: {
+    pages: ["2:12", "164:6", "2:11"],
+    frames: ["1737:3613"],
+  },
+  Xh06cAknlLiQ29obqbve9t: {
+    pages: ["2:12", "164:6", "2:11"],
+    frames: ["362:4188", "957:3334", "957:3335"],
+  },
+};
+
+function getFoundationConfig(fileKey: string): FoundationConfig {
+  return (
+    FOUNDATION_BY_FILE[fileKey] ?? {
+      pages: ["2:12", "164:6", "2:11"],
+      frames: [],
+    }
+  );
+}
 
 type FigmaColor = { r: number; g: number; b: number; a?: number };
 
@@ -40,6 +63,14 @@ type FigmaNode = {
   background?: Array<{ type?: string; color?: FigmaColor }>;
   boundVariables?: Record<string, unknown>;
   children?: FigmaNode[];
+  visible?: boolean;
+};
+
+type FigmaPaint = {
+  type?: string;
+  visible?: boolean;
+  color?: FigmaColor;
+  boundVariables?: { color?: { type?: string; id?: string } };
 };
 
 type McpVariableDefs = Record<string, string | number>;
@@ -49,6 +80,19 @@ const SEMANTIC_COLOR =
   /^(Content|Surface|Surfaces|Background|Backgrounds|Overlay|Overlays|Border)\/[\w /-]+$/i;
 const TYPO_NAME =
   /^(Desktop|Mobile)\/(Heading|Text|Label)\/[\w-]+\/(Regular|Semibold|Medium|Bold)$/;
+
+const TYPO_INFO =
+  /Weight:\s*(\w+)\s*\|\s*Size:\s*([\d.]+)\s*\|\s*Line-height:\s*([\d.]+)\s*\|\s*Letter spacing:\s*(-?[\d.]+)px/i;
+
+const SEMANTIC_SWATCH_NAME =
+  /^(Content|Background|Border)\/[\w /-]+\/[\w /-]+$/i;
+
+const WEIGHT_BY_LABEL: Record<string, number> = {
+  regular: 400,
+  medium: 500,
+  semibold: 600,
+  bold: 700,
+};
 
 function toHex(color: FigmaColor): string {
   const r = Math.round(color.r * 255);
@@ -74,6 +118,115 @@ function findSwatchColor(node: FigmaNode): string | undefined {
     if (nested) return nested;
   }
   return undefined;
+}
+
+/** Prefer variable-bound swatch fills (matches Figma MCP resolved values). */
+function findIonSwatchHex(node: FigmaNode): string | undefined {
+  let boundHex: string | undefined;
+  let fallbackHex: string | undefined;
+
+  function walk(n: FigmaNode): void {
+    const fills = (n.fills ?? []) as FigmaPaint[];
+    for (const fill of fills) {
+      if (fill.type !== "SOLID" || fill.visible === false || !fill.color) continue;
+      const hex = toHex(fill.color);
+      if (fill.boundVariables?.color) {
+        boundHex = hex;
+        return;
+      }
+      if (!/^#E5E5E5$/i.test(hex) && !/^#F2F2F2$/i.test(hex)) {
+        fallbackHex = fallbackHex ?? hex;
+      }
+    }
+    for (const child of n.children ?? []) {
+      if (boundHex) return;
+      walk(child);
+    }
+  }
+
+  walk(node);
+  return boundHex ?? fallbackHex ?? findSwatchColor(node);
+}
+
+function isDarkModePath(path: string[]): boolean {
+  return path.some((segment) => /^dark mode$/i.test(segment.trim()));
+}
+
+function extractVariableColorSwatches(
+  node: FigmaNode,
+  defs: McpVariableDefs,
+  path: string[] = [],
+): void {
+  const nextPath = node.name ? [...path, node.name] : path;
+
+  if (isDarkModePath(nextPath)) {
+    return;
+  }
+
+  if (node.type === "INSTANCE") {
+    const name = (node.name ?? "").trim();
+    if (SEMANTIC_SWATCH_NAME.test(name)) {
+      const hex = findIonSwatchHex(node);
+      if (hex) {
+        setDef(defs, `Semantic: Color/${name}`, hex);
+      }
+    } else if (PRIMITIVE_COLOR.test(name)) {
+      const hex = findIonSwatchHex(node);
+      if (hex) {
+        setDef(defs, `Primitive: Color/${name}`, hex);
+      }
+    }
+  }
+
+  for (const child of node.children ?? []) {
+    extractVariableColorSwatches(child, defs, nextPath);
+  }
+}
+
+function extractTypographyVariables(node: FigmaNode, defs: McpVariableDefs): void {
+  function walk(n: FigmaNode): void {
+    if (n.name === "Content" && n.children?.length) {
+      const textNodes = n.children.filter(
+        (child) => child.type === "TEXT" && child.characters?.trim(),
+      );
+      const styleName = textNodes
+        .map((child) => child.name?.trim() ?? "")
+        .find((name) => TYPO_NAME.test(name));
+      const infoText = textNodes
+        .map((child) => child.characters?.trim() ?? "")
+        .find((text) => TYPO_INFO.test(text));
+
+      if (styleName && infoText) {
+        const match = TYPO_INFO.exec(infoText);
+        if (match) {
+          const base = `Semantic: Type/${styleName}`;
+          const weightLabel = match[1].toLowerCase();
+          defs[`${base}/Size`] = Number(match[2]);
+          defs[`${base}/Line height`] = Number(match[3]);
+          defs[`${base}/Letter spacing`] = Number(match[4]);
+          defs[`${base}/Weight`] = WEIGHT_BY_LABEL[weightLabel] ?? 400;
+        }
+      }
+    }
+
+    for (const child of n.children ?? []) {
+      walk(child);
+    }
+  }
+
+  walk(node);
+}
+
+function inferPrimitiveColorsFromBrandSemantics(defs: McpVariableDefs): void {
+  const brandDefault = defs["Semantic: Color/Background/Brand/Default"];
+  if (brandDefault && typeof brandDefault === "string") {
+    setDef(defs, "Primitive: Color/Brand/500", brandDefault);
+  }
+
+  const contentDefault = defs["Semantic: Color/Content/Default/Default"];
+  if (contentDefault && typeof contentDefault === "string") {
+    setDef(defs, "Primitive: Color/Neutral/900", contentDefault);
+  }
 }
 
 function findHexInTree(node: FigmaNode): string | undefined {
@@ -322,9 +475,14 @@ function addBorderDefaults(defs: McpVariableDefs): void {
   }
 }
 
-function addPrimitiveTypeDefaults(defs: McpVariableDefs): void {
+function addPrimitiveTypeDefaults(defs: McpVariableDefs, fileKey: string): void {
+  const primary =
+    fileKey === "iSIPNvEziFH0OHUhfW21QR"
+      ? "Montserrat, Inter, system-ui, sans-serif"
+      : "Montserrat, Inter, system-ui, sans-serif";
+
   if (!defs["Primitive: Type/Font family/Primary"]) {
-    defs["Primitive: Type/Font family/Primary"] = "Montserrat, Inter, system-ui, sans-serif";
+    defs["Primitive: Type/Font family/Primary"] = primary;
   }
   if (!defs["Primitive: Type/Font family/Secondary"]) {
     defs["Primitive: Type/Font family/Secondary"] = "Inter, system-ui, sans-serif";
@@ -339,14 +497,25 @@ function addSpacingScale(defs: McpVariableDefs): void {
   }
 }
 
-function addBreakpointDefaults(defs: McpVariableDefs): void {
-  const defaults: McpVariableDefs = {
-    "Breakpoints/sm": 640,
-    "Breakpoints/md": 768,
-    "Breakpoints/lg": 1024,
-    "Breakpoints/xl": 1280,
-    "Breakpoints/2xl": 1536,
+function addBreakpointDefaults(defs: McpVariableDefs, fileKey: string): void {
+  const ionaBreakpoints: McpVariableDefs = {
+    "Breakpoints/s": 390,
+    "Breakpoints/m": 1024,
+    "Breakpoints/l": 1440,
+    "Breakpoints/xl": 1920,
   };
+
+  const defaults: McpVariableDefs =
+    fileKey === "iSIPNvEziFH0OHUhfW21QR"
+      ? ionaBreakpoints
+      : {
+          "Breakpoints/sm": 640,
+          "Breakpoints/md": 768,
+          "Breakpoints/lg": 1024,
+          "Breakpoints/xl": 1280,
+          "Breakpoints/2xl": 1536,
+        };
+
   for (const [key, value] of Object.entries(defaults)) {
     if (!(key in defs)) defs[key] = value;
   }
@@ -359,17 +528,32 @@ export async function buildVariablesFromFoundations(options: {
 }): Promise<{ defs: McpVariableDefs; fileName?: string }> {
   const root = options.root ?? ROOT;
   const fileKey = options.fileKey ?? FILE_KEY;
+  const foundation = getFoundationConfig(fileKey);
 
-  const file = await getFile(fileKey);
-  const nodeIds = [...new Set([...FOUNDATION_PAGE_IDS, ...FOUNDATION_FRAME_IDS])];
+  let fileName = options.fileName;
+  if (!fileName) {
+    try {
+      const file = await getFile(fileKey);
+      fileName = file.name;
+    } catch {
+      fileName = fileKey;
+    }
+  }
+
+  const nodeIds = [...new Set([...foundation.pages, ...foundation.frames])];
   const nodes = await getFileNodes(fileKey, nodeIds);
   const response = nodes as { nodes?: Record<string, { document?: FigmaNode }> };
 
   const defs: McpVariableDefs = {};
 
-  for (const frameId of FOUNDATION_FRAME_IDS) {
+  for (const frameId of foundation.frames) {
     const doc = response.nodes?.[frameId]?.document;
     if (!doc) continue;
+
+    if (frameId === "1737:3613") {
+      extractVariableColorSwatches(doc, defs);
+      continue;
+    }
 
     if (frameId === "362:4188") {
       extractPrimitiveColors(doc, defs);
@@ -385,24 +569,30 @@ export async function buildVariablesFromFoundations(options: {
     extractFromNode(doc, defs);
   }
 
-  for (const pageId of FOUNDATION_PAGE_IDS) {
+  for (const pageId of foundation.pages) {
     const doc = response.nodes?.[pageId]?.document;
     if (!doc) continue;
 
     extractFromNode(doc, defs);
+    extractTypographyVariables(doc, defs);
     extractSpacingAndGrid(doc.name ?? pageId, doc, defs);
+
+    if (pageId === "2:12") {
+      extractVariableColorSwatches(doc, defs);
+    }
   }
 
+  inferPrimitiveColorsFromBrandSemantics(defs);
   addBorderDefaults(defs);
   addSpacingScale(defs);
-  addBreakpointDefaults(defs);
-  addPrimitiveTypeDefaults(defs);
+  addBreakpointDefaults(defs, fileKey);
+  addPrimitiveTypeDefaults(defs, fileKey);
 
   const cacheDir = join(root, ".cache/figma");
   await mkdir(cacheDir, { recursive: true });
   await writeFile(join(cacheDir, "variables.json"), JSON.stringify(defs, null, 2), "utf8");
 
-  return { defs, fileName: options.fileName ?? file.name };
+  return { defs, fileName: fileName ?? fileKey };
 }
 
 async function main() {
