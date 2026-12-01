@@ -47,4 +47,13 @@ Exports every **local variable collection** of the open Figma file as a DTCG tok
 | Alias | `{collection.path}` reference |
 | Extra modes | `$extensions["com.figma"].modes` |
 
-`scripts/tokens/build.test.ts` runs this plugin against a mocked Figma API to keep the plugin and the build in sync.
+## Export a component spec
+
+1. Select a component set (or an instance of it, or a frame around a family of sets).
+2. In the plugin, check the name and click **Export component**.
+3. Save `<Name>.figma.json` into `design/components/`.
+4. Run `pnpm ds:spec <Name>` to read it, or ask the agent: `/component <Name>`.
+
+The spec lists the variant properties and, for each variant, a trimmed node tree: layout, padding, gap, radius, fills, strokes, text styles and nested instances. Every value bound to a variable is recorded as a `{collection.path}` token reference. `ds:spec` resolves those references to Tailwind utilities.
+
+`scripts/tokens/build.test.ts` and `scripts/ds/ds.test.ts` run this plugin against a mocked Figma API to keep the plugin and the build in sync.

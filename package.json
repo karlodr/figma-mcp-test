@@ -18,9 +18,13 @@
     "test:scripts": "tsx --test \"scripts/**/*.test.ts\"",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
-    "check": "pnpm tokens:check && pnpm typecheck && pnpm lint && pnpm test && pnpm test:scripts",
     "tokens:build": "tsx scripts/tokens/build.ts",
-    "tokens:check": "tsx scripts/tokens/build.ts --check"
+    "tokens:check": "tsx scripts/tokens/build.ts --check",
+    "ds:new": "tsx scripts/ds/new-component.ts",
+    "ds:audit": "tsx scripts/ds/audit.ts",
+    "ds:spec": "tsx scripts/ds/spec.ts",
+    "ds:components": "tsx scripts/ds/components.ts",
+    "check": "pnpm tokens:check && pnpm typecheck && pnpm lint && pnpm ds:audit && pnpm test && pnpm test:scripts"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",
@@ -34,6 +38,7 @@
   "devDependencies": {
     "@storybook/addon-docs": "^10.6.9",
     "@storybook/nextjs-vite": "^10.6.9",
+    "@tailwindcss/node": "4.3.5",
     "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.1",

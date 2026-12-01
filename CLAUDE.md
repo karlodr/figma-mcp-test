@@ -28,7 +28,11 @@ The work is driven from the agent (Claude Code), not from an interactive wizard.
 | `pnpm test:scripts` | Token mapper and Figma URL parser tests (`node:test`) |
 | `pnpm typecheck` / `pnpm lint` | Type and lint checks |
 | `pnpm tokens:build` / `pnpm tokens:check` | Regenerate / verify `src/styles/tokens.css` from `tokens/` |
-| `pnpm check` | Token check, typecheck, lint and all tests. Run before saying work is done. |
+| `pnpm ds:components` | Planned (design-system.components) vs built components |
+| `pnpm ds:new <Name> --element <tag>` | Scaffold a component folder (4 files + barrel export) |
+| `pnpm ds:spec <Name>` | Summarise `design/components/<Name>.figma.json` with token → utility mapping |
+| `pnpm ds:audit [Name]` | Check classes against tokens, raw colors, required files, barrel, native-attr shadowing |
+| `pnpm check` | Token check, typecheck, lint, ds:audit and all tests. Run before saying work is done. |
 
 ## 4. Directory layout
 ```text
@@ -44,7 +48,11 @@ src/
         ├── <ComponentName>.test.tsx        # Vitest + RTL
         └── index.ts
 tokens/                   # DTCG token JSON (source of truth) + tokens.config.json
-figma-plugin/             # Private Figma plugin: variables → DTCG files
+figma-plugin/             # Private Figma plugin: variables → DTCG files, component → spec JSON
+design/components/        # <Name>.figma.json component specs exported by the plugin
+.claude/                  # Agent skills (/sync-tokens, /component, /audit) + hooks
+scripts/ds/               # ds:new, ds:audit, ds:spec, ds:components
+scripts/hooks/            # Claude Code hook scripts
 scripts/tokens/           # Style Dictionary build + Tailwind v4 format (with tests)
 scripts/figma/            # Figma URL + design-system.components helpers (with tests)
 ```
@@ -54,7 +62,7 @@ scripts/figma/            # Figma URL + design-system.components helpers (with t
 - Components are **presentational only**: no data fetching, routing, global state or business logic. Data and callbacks come in through props.
 - Style only with token utilities generated from `tokens.css` (`bg-background-brand-default`, `text-content-default-default`, `rounded-md`…). No raw hex values and no arbitrary values when a token exists.
 - Must be **WCAG 2.1 AA**: semantic elements, keyboard support, visible focus, labels for icon-only controls, `aria-*` only where native semantics don't cover it.
-- Don't shadow native HTML attributes with variant props (e.g. use `variant`, not `type`, on a button).
+- Don't shadow native HTML attributes with variant props (e.g. use `variant`, not `type`, on a button). `ds:audit` warns about this.
 - Every component ships its stories, tests and `index.ts`, and is added to `src/components/index.ts`.
 
 ## 6. Design tokens
@@ -68,3 +76,13 @@ scripts/figma/            # Figma URL + design-system.components helpers (with t
 - The Figma account is on the **Starter plan**: no Variables REST API, and Figma MCP is limited to about 20 calls per month. **Ask before spending an MCP call.** Prefer plugin exports and deterministic scripts.
 - Component work is driven by `design-system.components` (component name plus Figma "Copy link to selection" URL, parsed by `scripts/figma/component-map.ts`).
 - Secrets live in `.env.local` (git-ignored). `.env.example` lists the keys.
+
+## 8. Agent workflow
+- **Skills:** `/sync-tokens` (Figma export → tokens → impact review), `/component <Name>` (spec → code), `/audit` (health check and what's left to build). They live in `.claude/skills/`.
+- **Hooks** (`.claude/settings.json`):
+  - Editing `src/styles/tokens.css` by hand is blocked.
+  - Editing `tokens/*.json` rebuilds `tokens.css`.
+  - Editing a component runs `ds:audit` on it; errors come back as feedback.
+  - Before finishing a turn, the full check suite runs once per set of changes; failures block the turn from ending.
+- **Design input, cheapest first:** plugin spec export (`design/components/*.figma.json`, free), then user screenshot or Dev Mode CSS, then Figma MCP (**ask first**).
+- Hooks pick the Node version from `.nvmrc` through nvm. If they report an old Node, ask the user to run `nvm alias default 24`.

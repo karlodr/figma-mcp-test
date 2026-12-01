@@ -1,0 +1,79 @@
+/**
+ * pnpm ds:components [--json]
+ *
+ * Lists the components in design-system.components and whether each is built,
+ * has a Figma spec export (design/components/<Name>.figma.json), and passes ds:audit.
+ */
+import { access, readdir } from "node:fs/promises";
+import { join } from "node:path";
+
+import { loadComponentMap } from "../figma/component-map.js";
+import { auditComponent, DOCS_ONLY } from "./audit.js";
+
+const ROOT = join(import.meta.dirname, "../..");
+
+export type ComponentStatus = {
+  name: string;
+  figmaUrl?: string;
+  built: boolean;
+  spec: boolean;
+  auditErrors: number;
+  inManifest: boolean;
+};
+
+const exists = (path: string) => access(path).then(() => true, () => false);
+
+export async function componentStatus(): Promise<{ components: ComponentStatus[]; errors: string[]; manifest: boolean }> {
+  const map = await loadComponentMap(ROOT);
+  const componentsDir = join(ROOT, "src/components");
+  const builtNames = (await readdir(componentsDir, { withFileTypes: true }))
+    .filter((e) => e.isDirectory())
+    .map((e) => e.name)
+    .filter((name) => !DOCS_ONLY.has(name));
+
+  const names = [...new Set([...map.entries.map((e) => e.name), ...builtNames])];
+  const components: ComponentStatus[] = [];
+
+  for (const name of names) {
+    const entry = map.entries.find((e) => e.name === name);
+    const built = builtNames.includes(name);
+    const findings = built ? await auditComponent(join(componentsDir, name)) : [];
+    components.push({
+      name,
+      figmaUrl: entry?.nodeUrl,
+      built,
+      spec: await exists(join(ROOT, "design/components", `${name}.figma.json`)),
+      auditErrors: findings.filter((f) => f.severity === "error").length,
+      inManifest: Boolean(entry),
+    });
+  }
+  return { components, errors: map.errors, manifest: map.exists };
+}
+
+async function main() {
+  const { components, errors, manifest } = await componentStatus();
+  if (process.argv.includes("--json")) {
+    console.log(JSON.stringify({ components, errors, manifest }, null, 2));
+    return;
+  }
+  if (!manifest) console.log("! design-system.components not found. Add entries to plan components from Figma.\n");
+  for (const error of errors) console.log(`✗ design-system.components ${error}`);
+
+  const rows = components.map((c) => [
+    c.name,
+    c.built ? (c.auditErrors ? `built, ${c.auditErrors} audit error(s)` : "built") : "TODO",
+    c.spec ? "spec ✓" : "no spec",
+    c.inManifest ? (c.figmaUrl ?? "") : "(not in design-system.components)",
+  ]);
+  const width = Math.max(4, ...rows.map((r) => r[0]?.length ?? 0));
+  for (const [name, status, spec, url] of rows) {
+    console.log(`${(name ?? "").padEnd(width)}  ${(status ?? "").padEnd(28)}  ${(spec ?? "").padEnd(8)}  ${url}`);
+  }
+}
+
+if (import.meta.filename === process.argv[1]) {
+  main().catch((error: unknown) => {
+    console.error(`✗ ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(1);
+  });
+}

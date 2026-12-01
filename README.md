@@ -26,7 +26,11 @@ cp .env.example .env.local
 | `pnpm test` | Component tests |
 | `pnpm tokens:build` | Regenerate `tokens.css` from `tokens/*.tokens.json` |
 | `pnpm test:scripts` | Token build, plugin contract and Figma URL tests |
-| `pnpm check` | Typecheck, lint and all tests |
+| `pnpm ds:components` | What's planned vs built |
+| `pnpm ds:new <Name>` | Scaffold a component |
+| `pnpm ds:spec <Name>` | Read a Figma component spec with token mapping |
+| `pnpm ds:audit` | Check components against the design tokens |
+| `pnpm check` | Token check, typecheck, lint, audit and all tests |
 | `pnpm build` | Production build |
 
 ## How it fits together
@@ -40,10 +44,20 @@ Figma variables ──(figma-plugin)──► tokens/*.tokens.json ──(pnpm t
 - **Components:** each one lives in `src/components/<Name>/` with its stories and tests. Rules are in [CLAUDE.md](CLAUDE.md).
 - **Component list:** `design-system.components` maps component names to Figma node links.
 
+## Working with the agent (Claude Code)
+
+| Say / type | What happens |
+|---|---|
+| `/sync-tokens ~/Downloads/*.tokens.json` | Imports a Figma variables export, rebuilds `tokens.css`, reports what changed and which components are affected |
+| `/component Button` | Builds or updates `src/components/Button` from `design/components/Button.figma.json` (exported with the plugin) |
+| `/audit` | Health check: token drift, invalid classes, a11y review, what's left to build |
+
+Hooks keep it honest: generated CSS can't be hand-edited, token edits rebuild automatically, component edits are audited, and the full check suite must pass before the agent finishes.
+
 ## Roadmap
 
 - [x] Phase 0: pnpm, Next.js app, Storybook 10, wizard and Cursor SDK removed
 - [x] Phase 1: committed DTCG token files + Style Dictionary build (`pnpm tokens:build`) with theme modes, Figma export plugin
-- [ ] Phase 2: Claude Code skills (`/sync-tokens`, `/component`, `/audit`) and check hooks
+- [x] Phase 2: Claude Code skills (`/sync-tokens`, `/component`, `/audit`), hooks, `ds:*` scripts, plugin component spec export
 - [ ] Phase 3: accessible primitives (Radix via shadcn), Storybook a11y addon
 - [ ] Phase 4: `pnpm setup:client` to reset example tokens and components for a new client

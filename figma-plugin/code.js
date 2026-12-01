@@ -177,7 +177,247 @@ async function exportCollections() {
   return files;
 }
 
+// ---------------------------------------------------------------------------
+// Component spec export: the selected component set → design/components/<Name>.figma.json
+// Records variant properties and, per variant, a trimmed node tree with every
+// bound variable as a {collection.path} token reference.
+
+var MAX_DEPTH = 8;
+
+function isMixed(value) {
+  return typeof value === "symbol";
+}
+
+function firstAlias(value) {
+  if (!value) return null;
+  if (Array.isArray(value)) return value.length > 0 ? value[0] : null;
+  return value;
+}
+
+async function withToken(raw, alias, warnings) {
+  if (raw === undefined || raw === null || isMixed(raw)) return undefined;
+  var value = typeof raw === "number" ? round(raw) : raw;
+  var ref = alias ? await reference(alias, warnings) : null;
+  return ref ? { value: value, token: ref } : value;
+}
+
+async function paints(list, warnings) {
+  if (!list || isMixed(list)) return undefined;
+  var out = [];
+  for (var i = 0; i < list.length; i++) {
+    var paint = list[i];
+    if (paint.visible === false) continue;
+    if (paint.type !== "SOLID") {
+      out.push({ type: paint.type });
+      continue;
+    }
+    var entry = { color: toHex({ r: paint.color.r, g: paint.color.g, b: paint.color.b, a: paint.opacity }) };
+    var alias = paint.boundVariables && paint.boundVariables.color;
+    if (alias) {
+      var ref = await reference(alias, warnings);
+      if (ref) entry.token = ref;
+    }
+    out.push(entry);
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+async function styleName(id) {
+  if (!id || isMixed(id)) return undefined;
+  var style = await figma.getStyleByIdAsync(id);
+  return style ? style.name : undefined;
+}
+
+function bound(node, key) {
+  return node.boundVariables ? firstAlias(node.boundVariables[key]) : null;
+}
+
+async function serializeNode(node, depth, warnings) {
+  var out = { name: node.name, type: node.type };
+  if (node.visible === false) out.visible = false;
+  if ("width" in node) out.size = { width: round(node.width), height: round(node.height) };
+
+  if ("layoutMode" in node && node.layoutMode && node.layoutMode !== "NONE") {
+    out.layout = {
+      direction: node.layoutMode === "HORIZONTAL" ? "row" : "column",
+      gap: await withToken(node.itemSpacing, bound(node, "itemSpacing"), warnings),
+      padding: {
+        top: await withToken(node.paddingTop, bound(node, "paddingTop"), warnings),
+        right: await withToken(node.paddingRight, bound(node, "paddingRight"), warnings),
+        bottom: await withToken(node.paddingBottom, bound(node, "paddingBottom"), warnings),
+        left: await withToken(node.paddingLeft, bound(node, "paddingLeft"), warnings),
+      },
+      align: { main: node.primaryAxisAlignItems, cross: node.counterAxisAlignItems },
+    };
+  }
+  if ("layoutSizingHorizontal" in node) {
+    out.sizing = { horizontal: node.layoutSizingHorizontal, vertical: node.layoutSizingVertical };
+  }
+  if ("cornerRadius" in node) {
+    if (!isMixed(node.cornerRadius)) {
+      if (node.cornerRadius) out.radius = await withToken(node.cornerRadius, bound(node, "topLeftRadius"), warnings);
+    } else {
+      out.radius = {
+        topLeft: await withToken(node.topLeftRadius, bound(node, "topLeftRadius"), warnings),
+        topRight: await withToken(node.topRightRadius, bound(node, "topRightRadius"), warnings),
+        bottomRight: await withToken(node.bottomRightRadius, bound(node, "bottomRightRadius"), warnings),
+        bottomLeft: await withToken(node.bottomLeftRadius, bound(node, "bottomLeftRadius"), warnings),
+      };
+    }
+  }
+  if ("fills" in node) {
+    var fills = await paints(node.fills, warnings);
+    if (fills) out.fills = fills;
+  }
+  if ("strokes" in node) {
+    var strokes = await paints(node.strokes, warnings);
+    if (strokes) {
+      out.strokes = strokes;
+      out.strokeWeight = await withToken(node.strokeWeight, bound(node, "strokeTopWeight") || bound(node, "strokeWeight"), warnings);
+    }
+  }
+  if ("opacity" in node && node.opacity < 1) out.opacity = round(node.opacity);
+  if ("effectStyleId" in node) {
+    var effect = await styleName(node.effectStyleId);
+    if (effect) out.effectStyle = effect;
+  }
+
+  if (node.type === "TEXT") {
+    out.text = {
+      characters: node.characters,
+      style: await styleName(node.textStyleId),
+      fontFamily: isMixed(node.fontName) ? undefined : await withToken(node.fontName.family, bound(node, "fontFamily"), warnings),
+      fontWeight: await withToken(node.fontWeight, bound(node, "fontWeight"), warnings),
+      fontSize: await withToken(node.fontSize, bound(node, "fontSize"), warnings),
+      lineHeight: isMixed(node.lineHeight)
+        ? undefined
+        : await withToken(node.lineHeight.unit === "AUTO" ? "auto" : node.lineHeight.value, bound(node, "lineHeight"), warnings),
+      letterSpacing: isMixed(node.letterSpacing)
+        ? undefined
+        : await withToken(node.letterSpacing.value, bound(node, "letterSpacing"), warnings),
+    };
+  }
+
+  if (node.type === "INSTANCE") {
+    var main = await node.getMainComponentAsync();
+    if (main) {
+      out.component = main.parent && main.parent.type === "COMPONENT_SET" ? main.parent.name + " / " + main.name : main.name;
+    }
+    return out; // nested components are referenced, not expanded
+  }
+
+  if ("children" in node && depth < MAX_DEPTH) {
+    var children = [];
+    for (var i = 0; i < node.children.length; i++) {
+      children.push(await serializeNode(node.children[i], depth + 1, warnings));
+    }
+    if (children.length > 0) out.children = children;
+  }
+  return out;
+}
+
+function propertyDefinitions(node) {
+  var defs = node.componentPropertyDefinitions || {};
+  var out = {};
+  Object.keys(defs).forEach(function (key) {
+    var def = defs[key];
+    var entry = { type: def.type, default: def.defaultValue };
+    if (def.variantOptions) entry.values = def.variantOptions;
+    out[key.split("#")[0]] = entry;
+  });
+  return out;
+}
+
+async function serializeSet(node, warnings) {
+  var variants = node.type === "COMPONENT_SET" ? node.children : [node];
+  var out = { name: node.name, id: node.id, properties: propertyDefinitions(node), variants: [] };
+  for (var i = 0; i < variants.length; i++) {
+    var variant = variants[i];
+    if (variant.type !== "COMPONENT") continue;
+    out.variants.push({
+      name: variant.name,
+      id: variant.id,
+      props: variant.variantProperties || {},
+      tree: await serializeNode(variant, 0, warnings),
+    });
+  }
+  return out;
+}
+
+async function componentRoots(node) {
+  if (node.type === "COMPONENT_SET") return [node];
+  if (node.type === "INSTANCE") {
+    var main = await node.getMainComponentAsync();
+    return main ? componentRoots(main) : [];
+  }
+  if (node.type === "COMPONENT") {
+    return node.parent && node.parent.type === "COMPONENT_SET" ? [node.parent] : [node];
+  }
+  if ("findAll" in node) {
+    // A frame or section around a family of sets (Chip, Small Chip, …)
+    return node.findAll(function (n) {
+      return n.type === "COMPONENT_SET" || (n.type === "COMPONENT" && (!n.parent || n.parent.type !== "COMPONENT_SET"));
+    });
+  }
+  return [];
+}
+
+function pascal(name) {
+  return String(name)
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map(function (part) {
+      return part.charAt(0).toUpperCase() + part.slice(1);
+    })
+    .join("");
+}
+
+async function exportComponent(requestedName) {
+  var selection = figma.currentPage.selection;
+  if (selection.length !== 1) throw new Error("Select exactly one component set, component, instance or frame.");
+  var node = selection[0];
+  var roots = await componentRoots(node);
+  if (roots.length === 0) throw new Error("The selection has no components.");
+
+  var warnings = [];
+  var sets = [];
+  for (var i = 0; i < roots.length; i++) sets.push(await serializeSet(roots[i], warnings));
+
+  var name = pascal(requestedName || node.name) || "Component";
+  var fileKey = figma.fileKey || null;
+  var spec = {
+    format: "figma-component-spec/1",
+    name: name,
+    file: { name: figma.root.name, key: fileKey },
+    node: { id: node.id, name: node.name, type: node.type },
+    url: fileKey ? "https://www.figma.com/design/" + fileKey + "/?node-id=" + node.id.replace(":", "-") : null,
+    sets: sets,
+    warnings: warnings,
+  };
+  return { name: name + ".figma.json", content: JSON.stringify(spec, null, 2) + "\n", warnings: warnings, sets: sets.length };
+}
+
+function postSelection() {
+  var selection = figma.currentPage.selection;
+  figma.ui.postMessage({
+    type: "selection",
+    name: selection.length === 1 ? pascal(selection[0].name) : "",
+    nodeType: selection.length === 1 ? selection[0].type : null,
+  });
+}
+
+figma.on("selectionchange", postSelection);
+postSelection();
+
 figma.ui.onmessage = async function (message) {
+  if (message.type === "export-component") {
+    try {
+      var file = await exportComponent(message.name);
+      figma.ui.postMessage({ type: "component", file: file });
+    } catch (error) {
+      figma.ui.postMessage({ type: "error", message: String(error && error.message ? error.message : error) });
+    }
+  }
   if (message.type === "export") {
     try {
       var files = await exportCollections();

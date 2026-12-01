@@ -10,7 +10,7 @@ export default function HomePage() {
       </p>
       <div className="flex gap-3">
         <Button>Primary action</Button>
-        <Button type="outline">Secondary action</Button>
+        <Button variant="outline">Secondary action</Button>
       </div>
     </main>
   );

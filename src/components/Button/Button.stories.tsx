@@ -1,13 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
-import { Button, type ButtonType } from "./Button.component";
+import { Button, type ButtonVariant } from "./Button.component";
 
 const meta = {
   title: "Components/Button",
   component: Button,
   tags: ["autodocs"],
   argTypes: {
-    type: {
+    variant: {
       control: "select",
       options: [
         "brand",
@@ -22,14 +22,14 @@ const meta = {
         "inverseRounded",
         "inverseOutline",
         "inverseOutlineRounded",
-      ] satisfies ButtonType[],
+      ] satisfies ButtonVariant[],
     },
     size: { control: "select", options: ["sm", "md", "lg"] },
     disabled: { control: "boolean" },
   },
   args: {
     children: "Button",
-    type: "brand",
+    variant: "brand",
     size: "lg",
     disabled: false,
   },
@@ -42,7 +42,7 @@ type Story = StoryObj<typeof meta>;
 export const Brand: Story = {};
 
 export const Outline: Story = {
-  args: { type: "outline" },
+  args: { variant: "outline" },
 };
 
 export const WithIcons: Story = {
@@ -92,18 +92,18 @@ export const Types: Story = {
   render: (args) => (
     <div className="flex max-w-3xl flex-col gap-8">
       <div className="flex flex-wrap gap-3">
-        <Button {...args} type="brand" />
-        <Button {...args} type="outline" />
-        <Button {...args} type="mono" />
-        <Button {...args} type="transparent" />
-        <Button {...args} type="brandRounded" />
-        <Button {...args} type="outlineRounded" />
+        <Button {...args} variant="brand" />
+        <Button {...args} variant="outline" />
+        <Button {...args} variant="mono" />
+        <Button {...args} variant="transparent" />
+        <Button {...args} variant="brandRounded" />
+        <Button {...args} variant="outlineRounded" />
       </div>
       <div className="flex flex-wrap gap-3 rounded-md bg-background-mono-default p-6">
-        <Button {...args} type="inverse" />
-        <Button {...args} type="inverseRounded" />
-        <Button {...args} type="inverseOutline" />
-        <Button {...args} type="inverseOutlineRounded" />
+        <Button {...args} variant="inverse" />
+        <Button {...args} variant="inverseRounded" />
+        <Button {...args} variant="inverseOutline" />
+        <Button {...args} variant="inverseOutlineRounded" />
       </div>
     </div>
   ),

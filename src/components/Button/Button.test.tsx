@@ -12,14 +12,19 @@ describe("Button", () => {
     expect(control).toHaveClass("bg-background-brand-default");
   });
 
+  it("passes the native type through so it can submit forms", () => {
+    render(<Button type="submit">Send</Button>);
+    expect(screen.getByRole("button", { name: "Send" })).toHaveAttribute("type", "submit");
+  });
+
   it("maps disabled to the native disabled attribute", () => {
     render(<Button disabled>Save</Button>);
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
-  it("applies outline type styles", () => {
+  it("applies outline variant styles", () => {
     render(
-      <Button type="outline" size="md">
+      <Button variant="outline" size="md">
         Outline
       </Button>,
     );
@@ -28,8 +33,8 @@ describe("Button", () => {
     expect(control).toHaveClass("h-10");
   });
 
-  it("uses pill radius for rounded types", () => {
-    render(<Button type="brandRounded">Pill</Button>);
+  it("uses pill radius for rounded variants", () => {
+    render(<Button variant="brandRounded">Pill</Button>);
     expect(screen.getByRole("button", { name: "Pill" })).toHaveClass("rounded-full");
   });
 

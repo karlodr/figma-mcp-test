@@ -3,5 +3,5 @@ export {
   buttonVariants,
   type ButtonProps,
   type ButtonSize,
-  type ButtonType,
+  type ButtonVariant,
 } from "./Button.component";

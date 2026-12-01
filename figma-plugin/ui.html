@@ -42,6 +42,15 @@
 <div id="status"></div>
 <ul id="files"></ul>
 
+<h1 style="margin-top:20px">Export selected component</h1>
+<p>Select a component set (or a frame around a family of sets). Save the file into <code>design/components/</code>, then run <code>/component &lt;Name&gt;</code>.</p>
+<div class="row">
+  <input id="component-name" placeholder="Component name, e.g. Button"
+    style="flex:1;min-width:0;font:inherit;padding:6px 8px;border-radius:6px;border:1px solid var(--figma-color-border,#ccc);background:transparent;color:inherit" />
+  <button class="primary" id="export-component">Export component</button>
+</div>
+<div id="component-status"></div>
+
 <script>
   var files = [];
   var list = document.getElementById("files");
@@ -79,11 +88,36 @@
     files.forEach(function (file, i) { setTimeout(function () { download(file); }, i * 300); });
   };
 
+  var componentName = document.getElementById("component-name");
+  var componentStatus = document.getElementById("component-status");
+  var nameEdited = false;
+  componentName.oninput = function () { nameEdited = componentName.value.length > 0; };
+
+  document.getElementById("export-component").onclick = function () {
+    componentStatus.textContent = "Reading component…";
+    componentStatus.className = "";
+    parent.postMessage({ pluginMessage: { type: "export-component", name: componentName.value } }, "*");
+  };
+
   window.onmessage = function (event) {
     var msg = event.data.pluginMessage;
     if (!msg) return;
 
+    if (msg.type === "selection") {
+      if (!nameEdited) componentName.value = msg.name;
+      return;
+    }
+
+    if (msg.type === "component") {
+      download(msg.file);
+      componentStatus.className = msg.file.warnings.length ? "warn" : "";
+      componentStatus.textContent = "Saved " + msg.file.name + " (" + msg.file.sets + " set(s))" +
+        (msg.file.warnings.length ? " \u00b7 " + msg.file.warnings.length + " warning(s): " + msg.file.warnings.join("; ") : "");
+      return;
+    }
+
     if (msg.type === "error") {
+      componentStatus.textContent = "";
       status.textContent = msg.message;
       status.className = "error";
       return;

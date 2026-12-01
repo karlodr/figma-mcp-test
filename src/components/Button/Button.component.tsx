@@ -12,7 +12,7 @@ const buttonVariants = cva(
   ],
   {
     variants: {
-      type: {
+      variant: {
         brand: [
           "bg-background-brand-default text-primary-foreground",
           "hover:bg-background-brand-default-hover",
@@ -97,19 +97,19 @@ const buttonVariants = cva(
       },
     },
     defaultVariants: {
-      type: "brand",
+      variant: "brand",
       size: "lg",
       shape: "default",
     },
   },
 );
 
-export type ButtonType = NonNullable<VariantProps<typeof buttonVariants>["type"]>;
+export type ButtonVariant = NonNullable<VariantProps<typeof buttonVariants>["variant"]>;
 export type ButtonSize = NonNullable<VariantProps<typeof buttonVariants>["size"]>;
 
 export type ButtonProps = {
   /** Figma `Type` variant (Brand, Outline, Inverse Outline Rounded, …). */
-  type?: ButtonType;
+  variant?: ButtonVariant;
   /** Figma `Size` variant. */
   size?: ButtonSize;
   /** Leading icon slot (Figma `IconLeft`). */
@@ -118,14 +118,15 @@ export type ButtonProps = {
   iconRight?: ReactNode;
   children?: ReactNode;
   className?: string;
-} & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type">;
+} & ButtonHTMLAttributes<HTMLButtonElement>;
 
-function resolveShape(type: ButtonType): "default" | "rounded" {
-  return type.endsWith("Rounded") ? "rounded" : "default";
+function resolveShape(variant: ButtonVariant): "default" | "rounded" {
+  return variant.endsWith("Rounded") ? "rounded" : "default";
 }
 
 export function Button({
-  type = "brand",
+  variant = "brand",
+  type = "button",
   size = "lg",
   iconLeft,
   iconRight,
@@ -134,13 +135,13 @@ export function Button({
   disabled,
   ...props
 }: ButtonProps) {
-  const shape = resolveShape(type);
+  const shape = resolveShape(variant);
 
   return (
     <button
-      type="button"
+      type={type}
       disabled={disabled}
-      className={cn(buttonVariants({ type, size, shape }), className)}
+      className={cn(buttonVariants({ variant, size, shape }), className)}
       {...props}
     >
       {iconLeft ? (

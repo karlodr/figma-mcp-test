@@ -61,6 +61,8 @@ function mockFigma() {
   const figma = {
     root: { name: "Client DS" },
     showUI: () => {},
+    on: () => {},
+    currentPage: { selection: [] },
     closePlugin: () => {},
     ui: {
       onmessage: undefined as undefined | ((msg: unknown) => Promise<void>),
@@ -84,7 +86,7 @@ test("Figma plugin export builds into Tailwind CSS with modes and aliases", asyn
   await figma.ui.onmessage?.({ type: "export" });
 
   // JSON round-trip: values created inside the vm sandbox have a different Array prototype.
-  const message = JSON.parse(JSON.stringify(sent[0])) as { type: string; files: PluginFile[] };
+  const message = JSON.parse(JSON.stringify(sent.find((m) => (m as { type: string }).type === "files"))) as { type: string; files: PluginFile[] };
   assert.equal(message.type, "files");
   assert.deepEqual(
     message.files.map((f) => f.name),
