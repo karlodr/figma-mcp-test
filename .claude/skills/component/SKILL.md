@@ -27,7 +27,7 @@ Follow CLAUDE.md §5 (presentational, token utilities only, WCAG 2.1 AA, no nati
 - `State=Hover/Pressed/Focused/Disabled` variants are **not** props. They become `hover:`, `active:`, `focus-visible:` and `disabled:` classes.
 - BOOLEAN props (e.g. "Icon Left") become slot props (`iconLeft?: ReactNode`). TEXT props become `children` or a named prop. INSTANCE_SWAP becomes a `ReactNode` slot.
 - Pick the semantic element: `button`, `a`, `label`, `input`… Extend its `*HTMLAttributes`.
-- **Interactive widget?** (checkbox, switch, radio group, select, tabs, dialog, popover, tooltip, menu, accordion…) Build it on the matching Radix primitive from `radix-ui` and extend `ComponentProps<typeof Primitive.Root>`. Copy the structure of `src/components/Checkbox`: `"use client"`, Radix for behaviour and ARIA, cva + tokens for looks, states styled with `aria-*:` / `data-[state=…]:` variants, and `enabled:` in front of interactive colours so disabled stays disabled.
+- **Interactive widget?** (checkbox, switch, radio group, select, tabs, dialog, popover, tooltip, menu, accordion…) Build it on the matching Radix primitive from `radix-ui` and extend `ComponentProps<typeof Primitive.Root>`. Copy the structure of [reference/radix-checkbox.md](reference/radix-checkbox.md): `"use client"`, Radix for behaviour and ARIA, cva + tokens for looks, states styled with `aria-*:` / `data-[state=…]:` variants, and `enabled:` in front of interactive colours so disabled stays disabled.
 
 ## 4. Write the code
 - For a new component, run `pnpm ds:new <Name> --element <tag>` first, then fill in the four generated files.

@@ -1,13 +1,24 @@
 import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import {
-  assertComponentNodeUrl,
-  parseFigmaUrl,
-  toFigmaNodeUrl,
-} from "./client.js";
-import { createNamedEntry, toComponentName, type CatalogEntry } from "./component-catalog.js";
+import { assertComponentNodeUrl, parseFigmaUrl, toFigmaNodeUrl } from "./url.js";
 
 const COMPONENT_MAP_FILE = "design-system.components";
+
+/** A planned component: PascalCase name + Figma node link. */
+export type ComponentMapEntry = {
+  name: string;
+  nodeId: string;
+  nodeUrl: string;
+};
+
+/** "icon button" / "Icon-Button" / "icon/button" → "IconButton". */
+export function toComponentName(name: string): string {
+  return name
+    .split(/[/\s-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join("");
+}
 
 export type RawComponentMapEntry = {
   componentName?: string;
@@ -18,7 +29,7 @@ export type RawComponentMapEntry = {
 export type ComponentMapLoadResult = {
   path: string;
   exists: boolean;
-  entries: CatalogEntry[];
+  entries: ComponentMapEntry[];
   errors: string[];
 };
 
@@ -95,10 +106,10 @@ export function parseComponentMap(contents: string): {
   return { entries, errors };
 }
 
-function toCatalogEntry(
+function toComponentMapEntry(
   entry: RawComponentMapEntry,
   expectedFileKey: string | undefined,
-): { component?: CatalogEntry; error?: string } {
+): { component?: ComponentMapEntry; error?: string } {
   const name = toComponentName(entry.componentName ?? "");
   if (!name) {
     return { error: `Line ${entry.line}: component_name is required.` };
@@ -125,8 +136,7 @@ function toCatalogEntry(
 
     return {
       component: {
-        ...createNamedEntry(name),
-        description: "Mapped from design-system.components",
+        name,
         nodeId: parsed.nodeId,
         nodeUrl: toFigmaNodeUrl(parsed.fileKey, parsed.nodeId),
       },
@@ -137,16 +147,16 @@ function toCatalogEntry(
   }
 }
 
-export function componentMapEntriesToCatalog(
+export function resolveComponentMap(
   entries: RawComponentMapEntry[],
   expectedFileKey?: string,
-): { entries: CatalogEntry[]; errors: string[] } {
-  const catalog: CatalogEntry[] = [];
+): { entries: ComponentMapEntry[]; errors: string[] } {
+  const catalog: ComponentMapEntry[] = [];
   const errors: string[] = [];
   const seen = new Set<string>();
 
   for (const entry of entries) {
-    const result = toCatalogEntry(entry, expectedFileKey);
+    const result = toComponentMapEntry(entry, expectedFileKey);
     if (result.error) {
       errors.push(result.error);
       continue;
@@ -179,7 +189,7 @@ export async function loadComponentMap(
 
   const contents = await readFile(path, "utf8");
   const parsed = parseComponentMap(contents);
-  const mapped = componentMapEntriesToCatalog(parsed.entries, expectedFileKey);
+  const mapped = resolveComponentMap(parsed.entries, expectedFileKey);
 
   return {
     path,

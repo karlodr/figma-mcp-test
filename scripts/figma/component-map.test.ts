@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  componentMapEntriesToCatalog,
-  parseComponentMap,
-} from "./component-map.js";
+import { parseComponentMap, resolveComponentMap, toComponentName } from "./component-map.js";
 
 const FILE_KEY = "ABC123";
 
@@ -17,7 +14,7 @@ component_name: link
 figma_node_url: https://www.figma.com/design/${FILE_KEY}/File?node-id=56-78
 `);
 
-  const mapped = componentMapEntriesToCatalog(parsed.entries, FILE_KEY);
+  const mapped = resolveComponentMap(parsed.entries, FILE_KEY);
 
   assert.deepEqual(parsed.errors, []);
   assert.deepEqual(mapped.errors, []);
@@ -36,7 +33,7 @@ component_name: button
 figma_node_url: https://www.figma.com/design/${FILE_KEY}/File?node-id=56-78
 `);
 
-  const mapped = componentMapEntriesToCatalog(parsed.entries, FILE_KEY);
+  const mapped = resolveComponentMap(parsed.entries, FILE_KEY);
 
   assert.equal(mapped.entries.length, 1);
   assert.match(mapped.errors.join("\n"), /duplicate component_name "Button"/);
@@ -48,7 +45,7 @@ component_name: Button
 figma_node_url: https://www.figma.com/design/${FILE_KEY}/File
 `);
 
-  const mapped = componentMapEntriesToCatalog(parsed.entries, FILE_KEY);
+  const mapped = resolveComponentMap(parsed.entries, FILE_KEY);
 
   assert.equal(mapped.entries.length, 0);
   assert.match(mapped.errors.join("\n"), /Copy link to selection/);
@@ -60,10 +57,10 @@ component_name: Button
 figma_node_url: https://www.figma.com/design/OTHER123/File?node-id=12-34
 `);
 
-  const mapped = componentMapEntriesToCatalog(parsed.entries, FILE_KEY);
+  const mapped = resolveComponentMap(parsed.entries, FILE_KEY);
 
   assert.equal(mapped.entries.length, 0);
-  assert.match(mapped.errors.join("\n"), /different Figma file/);
+  assert.match(mapped.errors.join("\n"), /another Figma file/);
 });
 
 test("component map reports missing fields and unknown keys", () => {
@@ -72,8 +69,14 @@ component_name: Button
 unknown: nope
 `);
 
-  const mapped = componentMapEntriesToCatalog(parsed.entries, FILE_KEY);
+  const mapped = resolveComponentMap(parsed.entries, FILE_KEY);
 
   assert.match(parsed.errors.join("\n"), /unknown key "unknown"/);
   assert.match(mapped.errors.join("\n"), /figma_node_url is required/);
+});
+
+test("toComponentName makes PascalCase names", () => {
+  assert.equal(toComponentName("button"), "Button");
+  assert.equal(toComponentName("icon button"), "IconButton");
+  assert.equal(toComponentName("Forms/Text-Field"), "FormsTextField");
 });

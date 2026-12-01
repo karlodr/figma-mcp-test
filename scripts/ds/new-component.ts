@@ -137,7 +137,8 @@ describe("${name}", () => {
 export function addToBarrel(barrel: string, name: string): string {
   const line = `export * from "./${name}";`;
   if (barrel.includes(`"./${name}"`)) return barrel;
-  const lines = barrel.trimEnd().split("\n");
+  // Drop the empty-barrel placeholder once a real export exists.
+  const lines = barrel.trimEnd().split("\n").filter((l) => l.trim() !== "export {};");
   const exportLines = lines.filter((l) => l.startsWith("export "));
   const header = lines.filter((l) => !l.startsWith("export "));
   const sorted = [...exportLines, line].sort((a, b) => {

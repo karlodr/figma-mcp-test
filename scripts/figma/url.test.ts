@@ -5,7 +5,7 @@ import {
   parseFigmaUrl,
   toFigmaNodeUrl,
   validateComponentNodeUrl,
-} from "./client.js";
+} from "./url.js";
 
 const FILE_KEY = "AbcDefGhiJklMnoPqrStu";
 
@@ -45,7 +45,7 @@ test("assertComponentNodeUrl rejects a different file", () => {
         "https://www.figma.com/design/OtherFileKey00000000?node-id=1-2",
         FILE_KEY,
       ),
-    /different Figma file/,
+    /another Figma file/,
   );
 });
 
