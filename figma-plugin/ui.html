@@ -43,7 +43,7 @@
 <ul id="files"></ul>
 
 <h1 style="margin-top:20px">Export selected component</h1>
-<p>Select a component set (or a frame around a family of sets). Save the file into <code>design/components/</code>, then run <code>/component &lt;Name&gt;</code>.</p>
+<p>Select a component set (or a frame around a family of sets). Save both files (<code>.figma.json</code> spec and <code>.figma.png</code> image) into <code>design/components/</code>, then run <code>/component &lt;Name&gt;</code>.</p>
 <div class="row">
   <input id="component-name" placeholder="Component name, e.g. Button"
     style="flex:1;min-width:0;font:inherit;padding:6px 8px;border-radius:6px;border:1px solid var(--figma-color-border,#ccc);background:transparent;color:inherit" />
@@ -58,7 +58,9 @@
   var downloadAll = document.getElementById("download-all");
 
   function download(file) {
-    var blob = new Blob([file.content], { type: "application/json" });
+    var blob = file.bytes
+      ? new Blob([file.bytes], { type: "image/png" })
+      : new Blob([file.content], { type: "application/json" });
     var link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
     link.download = file.name;
@@ -110,8 +112,10 @@
 
     if (msg.type === "component") {
       download(msg.file);
+      if (msg.file.image) setTimeout(function () { download(msg.file.image); }, 300);
       componentStatus.className = msg.file.warnings.length ? "warn" : "";
-      componentStatus.textContent = "Saved " + msg.file.name + " (" + msg.file.sets + " set(s))" +
+      componentStatus.textContent = "Saved " + msg.file.name + (msg.file.image ? " + " + msg.file.image.name : "") +
+        " (" + msg.file.sets + " set(s))" +
         (msg.file.warnings.length ? " \u00b7 " + msg.file.warnings.length + " warning(s): " + msg.file.warnings.join("; ") : "");
       return;
     }

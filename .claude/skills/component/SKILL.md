@@ -14,7 +14,7 @@ Follow CLAUDE.md §5 (presentational, token utilities only, WCAG 2.1 AA, no nati
 - If `src/components/<Name>/` already exists, this is an **update**: read the current files and keep the public API unless the design requires a change. Call out breaking changes.
 
 ## 2. Get the design, cheapest source first
-1. **Spec export, free (preferred):** `design/components/<Name>.figma.json`. If it's missing, ask the user to export it: select the component set in Figma → plugin **Design Tokens Export (DTCG)** → **Export component** → save into `design/components/`. Then run:
+1. **Spec export, free (preferred):** `design/components/<Name>.figma.json` and `<Name>.figma.png`. If they're missing, ask the user to export them: select the component set in Figma → plugin **Design Tokens Export (DTCG)** → **Export component** → save both files into `design/components/`. Look at the PNG (Read it) to see the design. Then run:
    ```bash
    pnpm ds:spec <Name>
    ```
@@ -36,8 +36,24 @@ Follow CLAUDE.md §5 (presentational, token utilities only, WCAG 2.1 AA, no nati
 - Stories: one story per meaningful variant plus an "All variants" grid. Tests: role and name, every variant applies its classes, keyboard interaction where relevant, a native attribute passthrough, `className` merge, and an axe check (`await expectNoA11yViolations(container)` from `@/test/a11y`).
 - The post-edit hook runs `ds:audit` on every save. Fix what it reports right away.
 
-## 5. Verify and report
+## 5. Compare with Figma (visual)
+Needs `<Name>.figma.png` from the plugin.
+1. Create the mapping once:
+   ```bash
+   pnpm ds:visual <Name> --init
+   ```
+   Then edit `design/components/<Name>.visual.json`:
+   - `story`: the story id that renders one component from args (usually `components-<name>--default`).
+   - Per Figma variant: the component's real prop names and values in `args` (`"type": "outlineRounded"` → `"variant": "outlineRounded"`), `"state": "hover" | "focus" | "active"` for state variants, `"skip"` for variants code can't reproduce from props alone.
+   - A variant that needs content or a wrapper the args can't express gets its own story; point that variant's `"story"` at it.
+2. Run the comparison:
+   ```bash
+   pnpm ds:visual <Name>
+   ```
+3. For every ✗, Read `.cache/visual/<Name>/<variant>.png` (Figma | code | diff, diff pixels in red) and fix the component. Small differences from font anti-aliasing are normal. Size differences, colors, spacing and radius are real. Re-run until every variant passes, or explain the remaining differences to the user.
+
+## 6. Verify and report
 ```bash
 pnpm check
 ```
-Optionally run `pnpm storybook` and check the story visually against the spec, and look at its **Accessibility** panel (color contrast is only checked there). Report: the props API, the variant mapping table (Figma → prop value), values that had no token, and accessibility notes.
+Optionally look at the story's **Accessibility** panel in `pnpm storybook` (color contrast is only checked there). Report: the props API, the variant mapping table (Figma → prop value), the `ds:visual` result, values that had no token, and accessibility notes.

@@ -35,6 +35,7 @@ The work is driven from the agent (Claude Code), not from an interactive wizard.
 | `pnpm ds:components` | Client, planned (design-system.components) vs built components |
 | `pnpm ds:new <Name> --element <tag>` | Scaffold a component folder (4 files + barrel export) |
 | `pnpm ds:spec <Name>` | Summarise `design/components/<Name>.figma.json` with token → utility mapping |
+| `pnpm ds:visual <Name> [--init]` | Screenshot each Figma variant's story and pixel-diff it against `<Name>.figma.png`. Mapping in `<Name>.visual.json`; images in `.cache/visual/<Name>/` |
 | `pnpm ds:audit [Name]` | Check classes against tokens, raw colors, required files, barrel, native-attr shadowing |
 | `pnpm check` | Token check, typecheck, lint, ds:audit and all tests. Run before saying work is done. |
 
@@ -55,7 +56,7 @@ src/
         └── index.ts
 tokens/                   # DTCG token JSON (source of truth) + tokens.config.json
 figma-plugin/             # Private Figma plugin: variables → DTCG files, component → spec JSON
-design/components/        # <Name>.figma.json component specs exported by the plugin
+design/components/        # <Name>.figma.json + .figma.png (plugin export), <Name>.visual.json (variant → story args)
 .claude/                  # Agent skills (/setup-client, /sync-tokens, /component, /audit) + hooks
 scripts/ds/               # ds:new, ds:audit, ds:spec, ds:components
 scripts/hooks/            # Claude Code hook scripts

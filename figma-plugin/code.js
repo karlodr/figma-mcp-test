@@ -472,20 +472,48 @@ function propertyDefinitions(node) {
   return out;
 }
 
-async function serializeSet(node, warnings) {
+/** Where a node sits on the exported image, in Figma px (multiply by image.scale for image px). */
+function boundsIn(node, origin) {
+  var box = node.absoluteBoundingBox;
+  if (!box || !origin) return undefined;
+  return { x: round(box.x - origin.x), y: round(box.y - origin.y), width: round(box.width), height: round(box.height) };
+}
+
+async function serializeSet(node, warnings, origin) {
   var variants = node.type === "COMPONENT_SET" ? node.children : [node];
   var out = { name: node.name, id: node.id, properties: propertyDefinitions(node), variants: [] };
   for (var i = 0; i < variants.length; i++) {
     var variant = variants[i];
     if (variant.type !== "COMPONENT") continue;
-    out.variants.push({
+    var entry = {
       name: variant.name,
       id: variant.id,
       props: variant.variantProperties || {},
       tree: await serializeNode(variant, 0, warnings),
-    });
+    };
+    var bounds = boundsIn(variant, origin);
+    if (bounds) entry.bounds = bounds;
+    out.variants.push(entry);
   }
   return out;
+}
+
+// One PNG of the whole set (or the selected frame), used by `pnpm ds:visual` to
+// crop each variant via its bounds. 2x unless that gets too large.
+var MAX_IMAGE_SIDE = 8192;
+
+async function exportImage(node, warnings) {
+  if (typeof node.exportAsync !== "function") return null;
+  var origin = node.absoluteRenderBounds || node.absoluteBoundingBox;
+  if (!origin) return null;
+  var scale = Math.max(origin.width, origin.height) * 2 > MAX_IMAGE_SIDE ? 1 : 2;
+  try {
+    var bytes = await node.exportAsync({ format: "PNG", constraint: { type: "SCALE", value: scale } });
+    return { bytes: bytes, scale: scale, origin: origin };
+  } catch (error) {
+    warnings.push("PNG export failed: " + String(error && error.message ? error.message : error));
+    return null;
+  }
 }
 
 async function componentRoots(node) {
@@ -524,8 +552,10 @@ async function exportComponent(requestedName) {
   if (roots.length === 0) throw new Error("The selection has no components.");
 
   var warnings = [];
+  // Image of the set itself when one set is selected (also for an instance), else the selected frame.
+  var image = await exportImage(roots.length === 1 ? roots[0] : node, warnings);
   var sets = [];
-  for (var i = 0; i < roots.length; i++) sets.push(await serializeSet(roots[i], warnings));
+  for (var i = 0; i < roots.length; i++) sets.push(await serializeSet(roots[i], warnings, image ? image.origin : null));
 
   var name = pascal(requestedName || node.name) || "Component";
   var fileKey = figma.fileKey || null;
@@ -535,10 +565,19 @@ async function exportComponent(requestedName) {
     file: { name: figma.root.name, key: fileKey },
     node: { id: node.id, name: node.name, type: node.type },
     url: fileKey ? "https://www.figma.com/design/" + fileKey + "/?node-id=" + node.id.replace(":", "-") : null,
+    image: image
+      ? { file: name + ".figma.png", scale: image.scale, width: round(image.origin.width), height: round(image.origin.height) }
+      : null,
     sets: sets,
     warnings: warnings,
   };
-  return { name: name + ".figma.json", content: JSON.stringify(spec, null, 2) + "\n", warnings: warnings, sets: sets.length };
+  return {
+    name: name + ".figma.json",
+    content: JSON.stringify(spec, null, 2) + "\n",
+    image: image ? { name: name + ".figma.png", bytes: image.bytes } : null,
+    warnings: warnings,
+    sets: sets.length,
+  };
 }
 
 function postSelection() {
