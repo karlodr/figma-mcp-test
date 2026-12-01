@@ -1,27 +1,18 @@
-import type { StorybookConfig } from "@storybook/react-vite";
+import type { StorybookConfig } from "@storybook/nextjs-vite";
 import tailwindcss from "@tailwindcss/vite";
-import path from "node:path";
 import { mergeConfig } from "vite";
 
 const config: StorybookConfig = {
   stories: ["../src/**/*.stories.@(ts|tsx)"],
-  addons: ["@storybook/addon-essentials"],
-  docs: {
-    autodocs: "tag",
-    defaultName: "Docs",
-  },
+  addons: ["@storybook/addon-docs"],
   framework: {
-    name: "@storybook/react-vite",
+    name: "@storybook/nextjs-vite",
     options: {},
   },
+  staticDirs: ["../public"],
   async viteFinal(config) {
     return mergeConfig(config, {
       plugins: [tailwindcss()],
-      resolve: {
-        alias: {
-          "@": path.resolve(process.cwd(), "src"),
-        },
-      },
     });
   },
 };

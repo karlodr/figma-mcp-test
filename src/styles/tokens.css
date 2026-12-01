@@ -341,10 +341,10 @@
   --border-width-none: var(--border-width-none);
   --border-width-thick: var(--border-width-thick);
   --border-width-thin: var(--border-width-thin);
-  --breakpoint-l: var(--breakpoint-l);
-  --breakpoint-m: var(--breakpoint-m);
-  --breakpoint-s: var(--breakpoint-s);
-  --breakpoint-xl: var(--breakpoint-xl);
+  --breakpoint-l: 1440px;
+  --breakpoint-m: 1024px;
+  --breakpoint-s: 390px;
+  --breakpoint-xl: 1920px;
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-background: var(--background);

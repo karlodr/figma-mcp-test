@@ -523,9 +523,10 @@ export function toThemeEntry(token: MappedToken): ThemeEntry | null {
   }
 
   if (collectionKind === "breakpoints") {
+    // Breakpoints feed @media queries, which cannot use var(). Emit the literal value.
     return {
       themeKey: `--breakpoint-${name.replace(/^breakpoint-/, "")}`,
-      themeValue: `var(${cssVar})`,
+      themeValue: token.value,
     };
   }
 

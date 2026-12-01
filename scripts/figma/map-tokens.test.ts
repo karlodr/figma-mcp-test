@@ -92,7 +92,7 @@ test("toThemeEntry maps Tailwind v4 namespaces", () => {
   assert.equal(theme.get("--radius-sm"), "var(--radius-sm)");
   assert.equal(theme.get("--border-width-thin"), "var(--border-width-thin)");
   assert.equal(theme.has("--color-border-width-thin"), false);
-  assert.equal(theme.get("--breakpoint-md"), "var(--breakpoint-md)");
+  assert.equal(theme.get("--breakpoint-md"), "768px");
   assert.equal(theme.get("--grid-gutter"), "var(--grid-gutter)");
 });
 
@@ -126,7 +126,7 @@ test("generateTokensCss includes layout and typography sections", async () => {
   assert.match(css, /--leading-24: 24px;/);
   assert.match(css, /--spacing-4: var\(--spacing-4\);/);
   assert.match(css, /--radius-sm: var\(--radius-sm\);/);
-  assert.match(css, /--breakpoint-md: var\(--breakpoint-md\);/);
+  assert.match(css, /@theme \{[^}]*--breakpoint-md: 768px;/);
   assert.match(css, /@utility text-body \{/);
   assert.match(css, /@apply font-sans text-16 leading-24;/);
   assert.doesNotMatch(css, /--text-body-medium: var\(--type-body-medium-size\);/);

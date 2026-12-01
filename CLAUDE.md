@@ -1,125 +1,69 @@
-# Design System & Component Library Rules
+# Design System Starter: Agent Rules
 
-## 1. Project Overview & Architecture
-This project is an accessible, production-ready UI component library built from design tokens.
-Every component generated must be strictly presentational ("dumb"), fully typed, accessible (WCAG 2.1 AA+ compliant), and tested.
+## 1. What this repo is
+A **template repository** for client projects. Each new client gets their own copy (GitHub "Use this template"). It is an empty Next.js app plus:
 
-### Core Stack
-- **Framework:** Next.js 14+ / 15+ (App Router, React 18+/19, TypeScript strict mode)
-- **Styling:** Tailwind CSS v4 (CSS-first configuration via `@theme`, no `tailwind.config.js`)
-- **Variant Engine:** `class-variance-authority` (cva) + `tailwind-merge` + `clsx`
-- **Testing Engine:** Vitest + React Testing Library + `@testing-library/jest-dom` + `@testing-library/user-event`
-- **Documentation:** Storybook (Component Story Format 3)
-- **Iconography:** Lucide React (`lucide-react`)
+- a **design token pipeline**: Figma variables → `src/styles/tokens.css` (Tailwind v4 `@theme`)
+- a **presentational component library** in `src/components/`, documented in Storybook and tested with Vitest
 
----
+The work is driven from the agent (Claude Code), not from an interactive wizard. Scripts must be deterministic and non-interactive so the agent can run them.
 
-## 2. Directory & File Organization
-All components are strictly **presentational (dumb/stateless) UI components**. They accept data and callbacks via props and contain **zero business logic, network calls, route handling, or global store access**.
+## 2. Core stack
+- **Package manager:** pnpm only. Never use npm or yarn, and never commit `package-lock.json` or `yarn.lock`.
+- **Framework:** Next.js 16 (App Router), React 19, TypeScript strict
+- **Styling:** Tailwind CSS v4, CSS-first (`@theme`), no `tailwind.config.js`
+- **Variants:** `class-variance-authority` + `tailwind-merge` + `clsx` via `cn()` in `src/utils/cn.ts`
+- **Tests:** Vitest + React Testing Library + `@testing-library/jest-dom` + `@testing-library/user-event`
+- **Docs:** Storybook 10 (`@storybook/nextjs-vite`), CSF 3. Import story types from `@storybook/nextjs-vite`.
+- **Icons:** `lucide-react`
 
-Every component lives in its own directory under `src/components/<ComponentName>/`. No component code may reside in a monolithic file.
+## 3. Commands
+| Command | Purpose |
+|---|---|
+| `pnpm dev` | Next.js dev server |
+| `pnpm build` | Production build (also validates `tokens.css` compiles) |
+| `pnpm storybook` | Component docs on :6006 |
+| `pnpm test` | Component tests (Vitest) |
+| `pnpm test:scripts` | Token mapper and Figma URL parser tests (`node:test`) |
+| `pnpm typecheck` / `pnpm lint` | Type and lint checks |
+| `pnpm check` | All of the above except builds. Run before saying work is done. |
 
-### Required File Structure:
+## 4. Directory layout
 ```text
 src/
-├── app/
-│   ├── globals.css                # Global styles importing Tailwind v4 & tokens
-│   └── layout.tsx
-├── styles/
-│   └── tokens.css                 # 3-tier design tokens & @theme extensions
-├── utils/
-│   └── cn.ts                      # twMerge + clsx class merging utility
+├── app/                  # Next.js routes. globals.css imports tokens.css
+├── styles/tokens.css     # GENERATED design tokens. Do not hand-edit except for agreed fixes
+├── utils/cn.ts
 └── components/
-    ├── index.ts                   # Master library barrel export
+    ├── index.ts          # Barrel. Only app-safe components (no `?raw` imports)
     └── <ComponentName>/
-        ├── <ComponentName>.component.tsx  # Main component, props interface, cva variants
-        ├── <ComponentName>.stories.tsx    # Storybook CSF 3 stories
-        ├── <ComponentName>.test.tsx       # Vitest + React Testing Library test suite
-        └── index.ts                       # Local folder barrel export
+        ├── <ComponentName>.component.tsx   # component, props type, cva variants
+        ├── <ComponentName>.stories.tsx     # CSF 3
+        ├── <ComponentName>.test.tsx        # Vitest + RTL
+        └── index.ts
+scripts/figma/            # Deterministic token mapper + Figma URL helpers (with tests)
 ```
+`src/components/DesignTokens/` is a Storybook-only showcase of every token. It is not exported from the barrel.
 
----
+## 5. Component rules
+- Components are **presentational only**: no data fetching, routing, global state or business logic. Data and callbacks come in through props.
+- Style only with token utilities generated from `tokens.css` (`bg-background-brand-default`, `text-content-default-default`, `rounded-md`…). No raw hex values and no arbitrary values when a token exists.
+- Must be **WCAG 2.1 AA**: semantic elements, keyboard support, visible focus, labels for icon-only controls, `aria-*` only where native semantics don't cover it.
+- Don't shadow native HTML attributes with variant props (e.g. use `variant`, not `type`, on a button).
+- Every component ships its stories, tests and `index.ts`, and is added to `src/components/index.ts`.
 
-## 3. Design Tokens
+## 6. Design tokens
+`src/styles/tokens.css` follows this pattern (proven in production):
+1. `:root`: raw values. Primitives (`--primitive-*`), then semantic groups (`--background-*`, `--border-*`, `--content-*`, `--type-*`), spacing, border, breakpoints, grid.
+2. `@layer base :root`: shadcn bridge aliases (`--primary`, `--card`, `--ring`…).
+3. `@theme`: maps raw values to Tailwind namespaces (`--color-*`, `--spacing-*`, `--radius-*`, `--font-*`, `--text-*`, `--leading-*`, `--tracking-*`, `--breakpoint-*`).
+4. `@utility text-*`: composite typography utilities (mobile values, desktop at the breakpoint).
 
-### Reference Token Configuration (`src/styles/tokens.css`):
-```css
-@import "tailwindcss";
+Rule: `--breakpoint-*` values in `@theme` must be **literal** (e.g. `1024px`), never `var()`, because they are used in `@media` queries.
 
-/* 1. Primitive Tokens */
-:root {
-  /* Primitive palette */
-  --primitive-green-300: #8CC477;
-  --primitive-green-500: #4EA32D;
-  --primitive-green-700: #51833A;
+The generator lives in `scripts/figma/map-tokens.ts`. Phase 1 replaces the input side with committed DTCG token files and a Style Dictionary build (`pnpm tokens:build`).
 
-  --primitive-blue-300: #5CC6F1;
-  --primitive-blue-500: #129BD1;
-  --primitive-blue-700: #0F7DA9;
-
-  --primitive-pink-300: #DC5792;
-  --primitive-pink-500: #E1699F;
-  --primitive-pink-700: #D5347A;
-
-  --primitive-neutral-100: #F2F2F2;
-  --primitive-neutral-900: #1A1A1A;
-
-  /* 2. Semantic Mappings */
-  --surface-page: #FFFFFF;
-  --surface-card: var(--primitive-neutral-100);
-  --content-primary: var(--primitive-neutral-900);
-  --content-inverse: #FFFFFF;
-}
-
-/* 3. Tailwind v4 Engine Extension */
-@theme {
-  /* Generates bg-brand-*, text-brand-*, border-brand-* utilities */
-  --color-brand-300: var(--primitive-green-300);
-  --color-brand-500: var(--primitive-green-500);
-  --color-brand-700: var(--primitive-green-700);
-
-  --color-accent-blue-300: var(--primitive-blue-300);
-  --color-accent-blue-500: var(--primitive-blue-500);
-  --color-accent-blue-700: var(--primitive-blue-700);
-
-  --color-accent-pink-300: var(--primitive-pink-300);
-  --color-accent-pink-500: var(--primitive-pink-500);
-  --color-accent-pink-700: var(--primitive-pink-700);
-
-  /* Semantic utilities: bg-surface-card, text-content-primary, etc. */
-  --color-surface-page: var(--surface-page);
-  --color-surface-card: var(--surface-card);
-  --color-content-primary: var(--content-primary);
-  --color-content-inverse: var(--content-inverse);
-}
-```
-
----
-
-## 4. Figma Integration (MCP-first)
-
-### Primary: Figma MCP + Cursor AI
-1. Add `CURSOR_API_KEY` to `.env.local` and connect Figma MCP in Cursor Settings
-2. Run `npm run ds:init` — tokens sync automatically to `src/styles/tokens.css`
-3. Paste `.cache/figma/prompts/_getting-started.md` or `<Component>.md` into Cursor chat
-
-| Command / file | Purpose |
-|----------------|---------|
-| `npm run ds:init` | Scaffold + **auto token sync** + prompts |
-| `npm run figma:sync-tokens-mcp` | Re-sync tokens via MCP |
-| `_getting-started.md` | First component |
-| `<Component>.md` | Single component |
-
-### Optional: REST API CLI
-| Command | Purpose |
-|---------|---------|
-| `npm run figma:test` | Test optional REST token |
-| `npm run figma:sync-tokens` | Sync tokens (Enterprise only) |
-| `npm run figma:generate-prompts -- Button` | Generate MCP prompts |
-
-REST token is optional. Variables API requires Enterprise; `ds:init` syncs tokens via Figma MCP when `CURSOR_API_KEY` is set.
-
-### Component tiers (wizard order)
-- **Small:** Button, Badge, Icon, Checkbox…
-- **Medium:** Input, Card, Modal, Select…
-- **Large:** Form, Table, Navigation…
+## 7. Figma constraints
+- The Figma account is on the **Starter plan**: no Variables REST API, and Figma MCP is limited to about 20 calls per month. **Ask before spending an MCP call.** Prefer plugin exports and deterministic scripts.
+- Component work is driven by `design-system.components` (component name plus Figma "Copy link to selection" URL, parsed by `scripts/figma/component-map.ts`).
+- Secrets live in `.env.local` (git-ignored). `.env.example` lists the keys.
