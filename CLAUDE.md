@@ -30,7 +30,8 @@ The work is driven from the agent (Claude Code), not from an interactive wizard.
 | `pnpm test:scripts` | Token mapper and Figma URL parser tests (`node:test`) |
 | `pnpm typecheck` / `pnpm lint` | Type and lint checks |
 | `pnpm tokens:build` / `pnpm tokens:check` | Regenerate / verify `src/styles/tokens.css` from `tokens/` |
-| `pnpm ds:components` | Planned (design-system.components) vs built components |
+| `pnpm setup:client --name "<Client>" [--figma <url>] [--remove-examples] [--dry-run]` | One-time setup of a fresh copy for a client (name, Figma file, example cleanup) |
+| `pnpm ds:components` | Client, planned (design-system.components) vs built components |
 | `pnpm ds:new <Name> --element <tag>` | Scaffold a component folder (4 files + barrel export) |
 | `pnpm ds:spec <Name>` | Summarise `design/components/<Name>.figma.json` with token → utility mapping |
 | `pnpm ds:audit [Name]` | Check classes against tokens, raw colors, required files, barrel, native-attr shadowing |
@@ -53,9 +54,10 @@ src/
 tokens/                   # DTCG token JSON (source of truth) + tokens.config.json
 figma-plugin/             # Private Figma plugin: variables → DTCG files, component → spec JSON
 design/components/        # <Name>.figma.json component specs exported by the plugin
-.claude/                  # Agent skills (/sync-tokens, /component, /audit) + hooks
+.claude/                  # Agent skills (/setup-client, /sync-tokens, /component, /audit) + hooks
 scripts/ds/               # ds:new, ds:audit, ds:spec, ds:components
 scripts/hooks/            # Claude Code hook scripts
+scripts/setup/            # setup:client (one-time client setup, with tests)
 scripts/tokens/           # Style Dictionary build + Tailwind v4 format (with tests)
 scripts/figma/            # Figma URL + design-system.components helpers (with tests)
 ```
@@ -65,7 +67,7 @@ scripts/figma/            # Figma URL + design-system.components helpers (with t
 - Components are **presentational only**: no data fetching, routing, global state or business logic. Data and callbacks come in through props.
 - Style only with token utilities generated from `tokens.css` (`bg-background-brand-default`, `text-content-default-default`, `rounded-md`…). No raw hex values and no arbitrary values when a token exists.
 - Must be **WCAG 2.1 AA**: semantic elements, keyboard support, visible focus, labels for icon-only controls, `aria-*` only where native semantics don't cover it.
-- **Interactive widgets use Radix.** Anything with non-trivial keyboard, focus or ARIA behaviour (checkbox, switch, radio group, select, tabs, dialog, popover, tooltip, dropdown menu, accordion…) wraps a primitive from `radix-ui` instead of hand-rolled behaviour. `src/components/Checkbox` is the reference: Radix part for behaviour, cva + token utilities for looks, Radix states styled with `aria-checked:`, `data-[state=open]:` and similar variants. Mark these files `"use client"`. shadcn/ui source is a fine starting point to read, but copy it into our folder layout and swap its classes for our tokens.
+- **Interactive widgets use Radix.** Anything with non-trivial keyboard, focus or ARIA behaviour (checkbox, switch, radio group, select, tabs, dialog, popover, tooltip, dropdown menu, accordion…) wraps a primitive from `radix-ui` instead of hand-rolled behaviour. `src/components/Checkbox` is the reference (if `setup:client --remove-examples` deleted it, read it from the template repository): Radix part for behaviour, cva + token utilities for looks, Radix states styled with `aria-checked:`, `data-[state=open]:` and similar variants. Mark these files `"use client"`. shadcn/ui source is a fine starting point to read, but copy it into our folder layout and swap its classes for our tokens.
 - Every test file includes an axe check: `await expectNoA11yViolations(container)` from `@/test/a11y`. `ds:audit` warns when it's missing. Color contrast can't be checked in jsdom; Storybook's Accessibility panel checks it in a real browser.
 - Don't shadow native HTML attributes with variant props (e.g. use `variant`, not `type`, on a button). `ds:audit` warns about this.
 - Every component ships its stories, tests and `index.ts`, and is added to `src/components/index.ts`.
@@ -83,7 +85,7 @@ scripts/figma/            # Figma URL + design-system.components helpers (with t
 - Secrets live in `.env.local` (git-ignored). `.env.example` lists the keys.
 
 ## 8. Agent workflow
-- **Skills:** `/sync-tokens` (Figma export → tokens → impact review), `/component <Name>` (spec → code), `/audit` (health check and what's left to build). They live in `.claude/skills/`.
+- **Skills:** `/setup-client` (new client copy → name, Figma file, first sync), `/sync-tokens` (Figma export → tokens → impact review), `/component <Name>` (spec → code), `/audit` (health check and what's left to build). They live in `.claude/skills/`.
 - **Hooks** (`.claude/settings.json`):
   - Editing `src/styles/tokens.css` by hand is blocked.
   - Editing `tokens/*.json` rebuilds `tokens.css`.

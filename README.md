@@ -11,11 +11,18 @@ A template for client projects: **Next.js 16 + Tailwind CSS v4**, with design to
 pnpm install
 ```
 
+3. Name the project and link the client's Figma file. In Claude Code, type `/setup-client Acme Corp <figma-url>`, or run:
+
 ```bash
-cp .env.example .env.local
+pnpm setup:client --name "Acme Corp" --figma "https://www.figma.com/design/<FILE_KEY>/…"
 ```
 
-3. Export the client's Figma variables with the plugin into `tokens/`, then run `pnpm tokens:build`.
+Add `--dry-run` to preview, or `--remove-examples` to delete the example `Button` and `Checkbox`.
+
+4. Export the client's Figma variables with the plugin, then `/sync-tokens ~/Downloads/*.tokens.json`.
+5. List components in `design-system.components` and build them with `/component <Name>`.
+
+> **Maintainers:** this repository must have **Settings → General → Template repository** turned on for "Use this template" to appear.
 
 ## Everyday commands
 
@@ -26,7 +33,8 @@ cp .env.example .env.local
 | `pnpm test` | Component tests |
 | `pnpm tokens:build` | Regenerate `tokens.css` from `tokens/*.tokens.json` |
 | `pnpm test:scripts` | Token build, plugin contract and Figma URL tests |
-| `pnpm ds:components` | What's planned vs built |
+| `pnpm setup:client` | One-time client setup (see above) |
+| `pnpm ds:components` | Client, and what's planned vs built |
 | `pnpm ds:new <Name>` | Scaffold a component |
 | `pnpm ds:spec <Name>` | Read a Figma component spec with token mapping |
 | `pnpm ds:audit` | Check components against the design tokens |
@@ -54,6 +62,7 @@ Figma variables ──(figma-plugin)──► tokens/*.tokens.json ──(pnpm t
 
 | Say / type | What happens |
 |---|---|
+| `/setup-client Acme <figma-url>` | Names the project for the client, links the Figma file, guides the first token sync |
 | `/sync-tokens ~/Downloads/*.tokens.json` | Imports a Figma variables export, rebuilds `tokens.css`, reports what changed and which components are affected |
 | `/component Button` | Builds or updates `src/components/Button` from `design/components/Button.figma.json` (exported with the plugin) |
 | `/audit` | Health check: token drift, invalid classes, a11y review, what's left to build |
@@ -66,4 +75,4 @@ Hooks keep it honest: generated CSS can't be hand-edited, token edits rebuild au
 - [x] Phase 1: committed DTCG token files + Style Dictionary build (`pnpm tokens:build`) with theme modes, Figma export plugin
 - [x] Phase 2: Claude Code skills (`/sync-tokens`, `/component`, `/audit`), hooks, `ds:*` scripts, plugin component spec export
 - [x] Phase 3: Radix primitives (Checkbox reference), axe checks in every component test, Storybook a11y addon, jsx-a11y lint
-- [ ] Phase 4: `pnpm setup:client` to reset example tokens and components for a new client
+- [x] Phase 4: `pnpm setup:client` + `/setup-client` to set up a fresh copy for a client

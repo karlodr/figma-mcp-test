@@ -4,9 +4,10 @@
  * Lists the components in design-system.components and whether each is built,
  * has a Figma spec export (design/components/<Name>.figma.json), and passes ds:audit.
  */
-import { access, readdir } from "node:fs/promises";
+import { access, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { parseFigmaUrl } from "../figma/client.js";
 import { loadComponentMap } from "../figma/component-map.js";
 import { auditComponent, DOCS_ONLY } from "./audit.js";
 
@@ -23,8 +24,24 @@ export type ComponentStatus = {
 
 const exists = (path: string) => access(path).then(() => true, () => false);
 
+export type ClientInfo = { client: string | null; figmaFile: string | null };
+
+export async function clientInfo(): Promise<ClientInfo> {
+  const pkg = JSON.parse(await readFile(join(ROOT, "package.json"), "utf8")) as { designSystem?: Partial<ClientInfo> };
+  return { client: pkg.designSystem?.client ?? null, figmaFile: pkg.designSystem?.figmaFile ?? null };
+}
+
 export async function componentStatus(): Promise<{ components: ComponentStatus[]; errors: string[]; manifest: boolean }> {
   const map = await loadComponentMap(ROOT);
+  const { figmaFile } = await clientInfo();
+  if (figmaFile) {
+    const fileKey = parseFigmaUrl(figmaFile).fileKey;
+    for (const entry of map.entries) {
+      if (entry.nodeUrl && parseFigmaUrl(entry.nodeUrl).fileKey !== fileKey) {
+        map.errors.push(`${entry.name}: link points at another Figma file than package.json designSystem.figmaFile (${figmaFile}).`);
+      }
+    }
+  }
   const componentsDir = join(ROOT, "src/components");
   const builtNames = (await readdir(componentsDir, { withFileTypes: true }))
     .filter((e) => e.isDirectory())
@@ -52,10 +69,13 @@ export async function componentStatus(): Promise<{ components: ComponentStatus[]
 
 async function main() {
   const { components, errors, manifest } = await componentStatus();
+  const client = await clientInfo();
   if (process.argv.includes("--json")) {
     console.log(JSON.stringify({ components, errors, manifest }, null, 2));
     return;
   }
+  if (!client.client) console.log("! Not set up for a client yet. Run: pnpm setup:client --name \"<Client>\" --figma <file url>\n");
+  else console.log(`${client.client}  ${client.figmaFile ?? "(no Figma file set)"}\n`);
   if (!manifest) console.log("! design-system.components not found. Add entries to plan components from Figma.\n");
   for (const error of errors) console.log(`✗ design-system.components ${error}`);
 

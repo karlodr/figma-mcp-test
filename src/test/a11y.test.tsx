@@ -1,8 +1,6 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { Checkbox } from "@/components/Checkbox";
-
 import { expectNoA11yViolations } from "./a11y";
 
 describe("expectNoA11yViolations", () => {
@@ -12,7 +10,11 @@ describe("expectNoA11yViolations", () => {
   });
 
   it("fails for an icon-only control without a name", async () => {
-    const { container } = render(<Checkbox />);
-    await expect(expectNoA11yViolations(container)).rejects.toThrow(/button-name|aria-toggle-field-name|label/);
+    const { container } = render(
+      <button type="button">
+        <svg aria-hidden />
+      </button>,
+    );
+    await expect(expectNoA11yViolations(container)).rejects.toThrow(/button-name/);
   });
 });

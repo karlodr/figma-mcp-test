@@ -7,6 +7,10 @@
   "engines": {
     "node": ">=22.0.0"
   },
+  "designSystem": {
+    "client": null,
+    "figmaFile": null
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -24,6 +28,7 @@
     "ds:audit": "tsx scripts/ds/audit.ts",
     "ds:spec": "tsx scripts/ds/spec.ts",
     "ds:components": "tsx scripts/ds/components.ts",
+    "setup:client": "tsx scripts/setup/client.ts",
     "check": "pnpm tokens:check && pnpm typecheck && pnpm lint && pnpm ds:audit && pnpm test && pnpm test:scripts"
   },
   "dependencies": {
