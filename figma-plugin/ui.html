@@ -32,18 +32,18 @@
   .error { color: var(--figma-color-text-danger, #e50000); }
 </style>
 
-<h1>Export variables as DTCG tokens</h1>
-<p>Save each file into your project's <code>tokens/</code> folder, then run <code>pnpm tokens:build</code>.</p>
+<h1>Export variables and styles as DTCG tokens</h1>
+<p>One file per variable collection, plus <code>styles.tokens.json</code> for text and effect styles. Then run <code>/sync-tokens</code> in Claude Code.</p>
 
 <div class="row">
-  <button class="primary" id="export">Export variables</button>
+  <button class="primary" id="export">Export variables + styles</button>
   <button id="download-all" hidden>Download all</button>
 </div>
 <div id="status"></div>
 <ul id="files"></ul>
 
 <h1 style="margin-top:20px">Export selected component</h1>
-<p>Select a component set (or a frame around a family of sets). Save the file into <code>design/components/</code>, then run <code>/component &lt;Name&gt;</code>.</p>
+<p>Select a component set (or a frame around a family of sets). Save both files (<code>.figma.json</code> spec and <code>.figma.png</code> image) into <code>design/components/</code>, then run <code>/component &lt;Name&gt;</code>.</p>
 <div class="row">
   <input id="component-name" placeholder="Component name, e.g. Button"
     style="flex:1;min-width:0;font:inherit;padding:6px 8px;border-radius:6px;border:1px solid var(--figma-color-border,#ccc);background:transparent;color:inherit" />
@@ -58,7 +58,9 @@
   var downloadAll = document.getElementById("download-all");
 
   function download(file) {
-    var blob = new Blob([file.content], { type: "application/json" });
+    var blob = file.bytes
+      ? new Blob([file.bytes], { type: "image/png" })
+      : new Blob([file.content], { type: "application/json" });
     var link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
     link.download = file.name;
@@ -78,7 +80,7 @@
   }
 
   document.getElementById("export").onclick = function () {
-    status.textContent = "Reading variables…";
+    status.textContent = "Reading variables and styles…";
     status.className = "";
     list.innerHTML = "";
     parent.postMessage({ pluginMessage: { type: "export" } }, "*");
@@ -110,8 +112,10 @@
 
     if (msg.type === "component") {
       download(msg.file);
+      if (msg.file.image) setTimeout(function () { download(msg.file.image); }, 300);
       componentStatus.className = msg.file.warnings.length ? "warn" : "";
-      componentStatus.textContent = "Saved " + msg.file.name + " (" + msg.file.sets + " set(s))" +
+      componentStatus.textContent = "Saved " + msg.file.name + (msg.file.image ? " + " + msg.file.image.name : "") +
+        " (" + msg.file.sets + " set(s))" +
         (msg.file.warnings.length ? " \u00b7 " + msg.file.warnings.length + " warning(s): " + msg.file.warnings.join("; ") : "");
       return;
     }
@@ -125,8 +129,8 @@
 
     files = msg.files;
     status.textContent = files.length
-      ? files.length + " collection(s) from “" + msg.fileName + "”"
-      : "No local variable collections in this file.";
+      ? files.length + " file(s) from “" + msg.fileName + "”"
+      : "No local variables or styles in this file.";
     downloadAll.hidden = files.length === 0;
 
     files.forEach(function (file) {
@@ -136,7 +140,7 @@
         '<button data-action="copy">Copy</button><button data-action="download">Download</button></div>';
       item.querySelector("code").textContent = file.name;
       item.querySelector(".meta div").textContent =
-        file.collection + " · " + file.count + " tokens · " + file.modes + " mode(s)";
+        file.collection + " · " + (file.summary || file.count + " tokens · " + file.modes + " mode(s)");
       file.warnings.forEach(function (w) {
         var warn = document.createElement("div");
         warn.className = "warn";

@@ -23,10 +23,8 @@ export async function loadConfig(tokensDir: string = TOKENS_DIR): Promise<Tokens
   return JSON.parse(await readFile(join(tokensDir, "tokens.config.json"), "utf8")) as TokensConfig;
 }
 
-export async function buildTokensCss(
-  config: TokensConfig,
-  tokensDir: string = TOKENS_DIR,
-): Promise<string> {
+/** Loads every token with references resolved (`value`) and as written (`original`). */
+export async function loadTokens(config: TokensConfig, tokensDir: string = TOKENS_DIR): Promise<FlatToken[]> {
   const sd = new StyleDictionary({
     source: [join(tokensDir, "**/*.tokens.json")],
     usesDtcg: true,
@@ -44,7 +42,7 @@ export async function buildTokensCss(
 
   const { allTokens } = await sd.getPlatformTokens("css");
 
-  const flat: FlatToken[] = allTokens.map((token) => ({
+  return allTokens.map((token) => ({
     path: token.path,
     type: token.$type,
     value: token.$value,
@@ -53,7 +51,13 @@ export async function buildTokensCss(
     // mode values from the original token to keep them as {references}.
     modes: figmaExtensions(token.original)?.modes,
   }));
+}
 
+export async function buildTokensCss(
+  config: TokensConfig,
+  tokensDir: string = TOKENS_DIR,
+): Promise<string> {
+  const flat = await loadTokens(config, tokensDir);
   return renderTailwindV4(flat, config, { source: await figmaSources(tokensDir) });
 }
 

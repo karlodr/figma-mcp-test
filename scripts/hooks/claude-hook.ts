@@ -12,11 +12,12 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 
 import { auditComponent, formatFindings } from "../ds/audit.js";
-import { buildTokensCss, loadConfig } from "../tokens/build.js";
+import { buildTokensCss, loadConfig, loadTokens } from "../tokens/build.js";
+import { fontNeeds, fontReports, renderFontsCss } from "../tokens/fonts.js";
 
 const ROOT = join(import.meta.dirname, "../..");
 const CACHE = join(ROOT, ".cache/claude-hooks/last-green");
-const WATCHED = ["src", "tokens", "scripts", "figma-plugin", ".storybook", "package.json", "design-system.components"];
+const WATCHED = ["src", "tokens", "scripts", "figma-plugin", ".storybook", "public", "package.json", "design-system.components"];
 
 type HookInput = {
   tool_input?: { file_path?: string };
@@ -54,6 +55,10 @@ async function postEdit(input: HookInput) {
       const css = await buildTokensCss(config);
       const out = join(ROOT, config.output);
       if ((await readFile(out, "utf8").catch(() => "")) !== css) await writeFile(out, css);
+      // Font families may have changed too: regenerate fonts.css (offline, from public/fonts/).
+      const fonts = renderFontsCss(await fontReports(fontNeeds(await loadTokens(config))));
+      const fontsOut = join(ROOT, "src/styles/fonts.css");
+      if ((await readFile(fontsOut, "utf8").catch(() => "")) !== fonts) await writeFile(fontsOut, fonts);
     } catch (error) {
       fail(`Token build failed after editing ${rel}:\n${error instanceof Error ? error.message : String(error)}`);
     }
@@ -89,6 +94,7 @@ async function fingerprint(): Promise<string | null> {
 
 const STEPS: { name: string; command: string; args: string[] }[] = [
   { name: "tokens:check", command: "node_modules/.bin/tsx", args: ["scripts/tokens/build.ts", "--check"] },
+  { name: "fonts:check", command: "node_modules/.bin/tsx", args: ["scripts/tokens/fonts.ts", "--check"] },
   { name: "typecheck", command: "node_modules/.bin/tsc", args: ["--noEmit"] },
   { name: "lint", command: "node_modules/.bin/eslint", args: ["."] },
   { name: "ds:audit", command: "node_modules/.bin/tsx", args: ["scripts/ds/audit.ts"] },

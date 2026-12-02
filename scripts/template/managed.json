@@ -1,0 +1,28 @@
+{
+  "$comment": "Files the template owns. `pnpm template:update` keeps them in sync with the template repository. Everything else (tokens, components, app, design/, README) belongs to the client copy.",
+  "paths": [
+    ".claude/skills",
+    ".claude/settings.json",
+    ".claude/launch.json",
+    ".storybook",
+    "figma-plugin",
+    "scripts",
+    "src/test",
+    "src/utils",
+    "src/components/DesignTokens",
+    "src/vite-env.d.ts",
+    "CLAUDE.md",
+    "tokens/README.md",
+    ".nvmrc",
+    ".gitignore",
+    ".env.example",
+    "eslint.config.mjs",
+    "next.config.ts",
+    "postcss.config.mjs",
+    "tsconfig.json",
+    "vitest.config.ts",
+    "vitest.setup.ts",
+    "pnpm-workspace.yaml"
+  ],
+  "packageJson": ["scripts", "dependencies", "devDependencies", "engines", "packageManager"]
+}

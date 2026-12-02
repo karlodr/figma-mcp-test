@@ -1,5 +1,6 @@
 // Exports every local variable collection as a DTCG token file:
 //   <collection-slug>.tokens.json  →  { "<collection-slug>": { …nested by variable name… } }
+// plus local text and effect styles as styles.tokens.json (see exportStyles).
 //
 // - Default mode → $value. Other modes → $extensions["com.figma"].modes.
 // - Aliases → "{collection.path.to.variable}" references.
@@ -178,6 +179,149 @@ async function exportCollections() {
 }
 
 // ---------------------------------------------------------------------------
+// Styles export: local text styles and effect styles → styles.tokens.json
+//   text/<style path>    $type typography  (font family, size, weight, line height, letter spacing…)
+//   shadow/<style path>  $type shadow      (drop and inner shadows, several layers allowed)
+//   blur/<style path>    $type dimension   (layer blur radius)
+// Values bound to variables become {collection.path} references.
+
+var WEIGHTS = [
+  [/thin|hairline/, 100],
+  [/extra[\s-]?light|ultra[\s-]?light/, 200],
+  [/light/, 300],
+  [/semi[\s-]?bold|demi[\s-]?bold/, 600],
+  [/extra[\s-]?bold|ultra[\s-]?bold|heavy/, 800],
+  [/black/, 900],
+  [/medium/, 500],
+  [/bold/, 700],
+];
+
+function weightFromStyle(style) {
+  var name = String(style || "").toLowerCase();
+  for (var i = 0; i < WEIGHTS.length; i++) {
+    if (WEIGHTS[i][0].test(name)) return WEIGHTS[i][1];
+  }
+  return 400;
+}
+
+function styleAlias(style, key) {
+  return style.boundVariables && style.boundVariables[key] ? style.boundVariables[key] : null;
+}
+
+async function boundOr(style, key, fallback, warnings) {
+  var alias = styleAlias(style, key);
+  if (alias) {
+    var ref = await reference(alias, warnings);
+    if (ref) return ref;
+  }
+  return fallback;
+}
+
+function lineHeightValue(lineHeight) {
+  if (!lineHeight || lineHeight.unit === "AUTO") return "normal";
+  if (lineHeight.unit === "PERCENT") return round(lineHeight.value / 100);
+  return { value: round(lineHeight.value), unit: "px" };
+}
+
+function letterSpacingValue(letterSpacing) {
+  if (!letterSpacing) return { value: 0, unit: "px" };
+  if (letterSpacing.unit === "PERCENT") return { value: round(letterSpacing.value / 100), unit: "em" };
+  return { value: round(letterSpacing.value), unit: "px" };
+}
+
+var TEXT_CASE = { UPPER: "uppercase", LOWER: "lowercase", TITLE: "capitalize" };
+var TEXT_DECORATION = { UNDERLINE: "underline", STRIKETHROUGH: "line-through" };
+
+async function textStyleToken(style, warnings) {
+  var value = {
+    fontFamily: await boundOr(style, "fontFamily", style.fontName.family, warnings),
+    fontSize: await boundOr(style, "fontSize", { value: round(style.fontSize), unit: "px" }, warnings),
+    fontWeight: await boundOr(style, "fontWeight", weightFromStyle(style.fontName.style), warnings),
+    lineHeight: await boundOr(style, "lineHeight", lineHeightValue(style.lineHeight), warnings),
+    letterSpacing: await boundOr(style, "letterSpacing", letterSpacingValue(style.letterSpacing), warnings),
+  };
+  if (/italic|oblique/i.test(style.fontName.style)) value.fontStyle = "italic";
+  if (TEXT_CASE[style.textCase]) value.textTransform = TEXT_CASE[style.textCase];
+  if (TEXT_DECORATION[style.textDecoration]) value.textDecoration = TEXT_DECORATION[style.textDecoration];
+
+  var token = { $type: "typography", $value: value };
+  if (style.description) token.$description = style.description;
+  return token;
+}
+
+async function effectField(effect, key, fallback, warnings) {
+  var alias = effect.boundVariables && effect.boundVariables[key];
+  if (alias) {
+    var ref = await reference(alias, warnings);
+    if (ref) return ref;
+  }
+  return fallback;
+}
+
+async function shadowLayer(effect, warnings) {
+  var layer = {
+    color: await effectField(effect, "color", toHex(effect.color), warnings),
+    offsetX: await effectField(effect, "offsetX", { value: round(effect.offset.x), unit: "px" }, warnings),
+    offsetY: await effectField(effect, "offsetY", { value: round(effect.offset.y), unit: "px" }, warnings),
+    blur: await effectField(effect, "radius", { value: round(effect.radius), unit: "px" }, warnings),
+    spread: await effectField(effect, "spread", { value: round(effect.spread || 0), unit: "px" }, warnings),
+  };
+  if (effect.type === "INNER_SHADOW") layer.inset = true;
+  return layer;
+}
+
+async function exportStyles() {
+  var warnings = [];
+  var tree = { $extensions: { "com.figma": { file: figma.root.name, kind: "styles" } } };
+  var counts = { text: 0, shadow: 0, blur: 0 };
+
+  var textStyles = await figma.getLocalTextStylesAsync();
+  for (var t = 0; t < textStyles.length; t++) {
+    var textStyle = textStyles[t];
+    setPath(tree, ["text"].concat(textStyle.name.split("/").map(slug)), await textStyleToken(textStyle, warnings), warnings);
+    counts.text++;
+  }
+
+  var effectStyles = await figma.getLocalEffectStylesAsync();
+  for (var e = 0; e < effectStyles.length; e++) {
+    var effectStyle = effectStyles[e];
+    var path = effectStyle.name.split("/").map(slug);
+    var visible = effectStyle.effects.filter(function (fx) { return fx.visible !== false; });
+    var shadows = visible.filter(function (fx) { return fx.type === "DROP_SHADOW" || fx.type === "INNER_SHADOW"; });
+    var blurs = visible.filter(function (fx) { return fx.type === "LAYER_BLUR"; });
+    var backgroundBlurs = visible.filter(function (fx) { return fx.type === "BACKGROUND_BLUR"; });
+
+    if (shadows.length > 0) {
+      var layers = [];
+      for (var l = 0; l < shadows.length; l++) layers.push(await shadowLayer(shadows[l], warnings));
+      var shadowToken = { $type: "shadow", $value: layers.length === 1 ? layers[0] : layers };
+      if (effectStyle.description) shadowToken.$description = effectStyle.description;
+      setPath(tree, ["shadow"].concat(path), shadowToken, warnings);
+      counts.shadow++;
+    }
+    var blur = blurs.length > 0 ? blurs[0] : backgroundBlurs[0];
+    if (blur) {
+      var blurToken = { $type: "dimension", $value: await effectField(blur, "radius", { value: round(blur.radius), unit: "px" }, warnings) };
+      if (blur.type === "BACKGROUND_BLUR") blurToken.$extensions = { "com.figma": { backdrop: true } };
+      setPath(tree, ["blur"].concat(path), blurToken, warnings);
+      counts.blur++;
+    }
+    if (shadows.length === 0 && !blur) warnings.push("Effect style " + effectStyle.name + " has no visible effects");
+  }
+
+  var total = counts.text + counts.shadow + counts.blur;
+  return {
+    name: "styles.tokens.json",
+    collection: "Text and effect styles",
+    count: total,
+    modes: 1,
+    summary: counts.text + " text · " + counts.shadow + " shadow · " + counts.blur + " blur",
+    warnings: warnings,
+    content: total > 0 ? JSON.stringify({ styles: tree }, null, 2) + "\n" : null,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Component spec export: the selected component set → design/components/<Name>.figma.json
 // Records variant properties and, per variant, a trimmed node tree with every
 // bound variable as a {collection.path} token reference.
@@ -328,20 +472,48 @@ function propertyDefinitions(node) {
   return out;
 }
 
-async function serializeSet(node, warnings) {
+/** Where a node sits on the exported image, in Figma px (multiply by image.scale for image px). */
+function boundsIn(node, origin) {
+  var box = node.absoluteBoundingBox;
+  if (!box || !origin) return undefined;
+  return { x: round(box.x - origin.x), y: round(box.y - origin.y), width: round(box.width), height: round(box.height) };
+}
+
+async function serializeSet(node, warnings, origin) {
   var variants = node.type === "COMPONENT_SET" ? node.children : [node];
   var out = { name: node.name, id: node.id, properties: propertyDefinitions(node), variants: [] };
   for (var i = 0; i < variants.length; i++) {
     var variant = variants[i];
     if (variant.type !== "COMPONENT") continue;
-    out.variants.push({
+    var entry = {
       name: variant.name,
       id: variant.id,
       props: variant.variantProperties || {},
       tree: await serializeNode(variant, 0, warnings),
-    });
+    };
+    var bounds = boundsIn(variant, origin);
+    if (bounds) entry.bounds = bounds;
+    out.variants.push(entry);
   }
   return out;
+}
+
+// One PNG of the whole set (or the selected frame), used by `pnpm ds:visual` to
+// crop each variant via its bounds. 2x unless that gets too large.
+var MAX_IMAGE_SIDE = 8192;
+
+async function exportImage(node, warnings) {
+  if (typeof node.exportAsync !== "function") return null;
+  var origin = node.absoluteRenderBounds || node.absoluteBoundingBox;
+  if (!origin) return null;
+  var scale = Math.max(origin.width, origin.height) * 2 > MAX_IMAGE_SIDE ? 1 : 2;
+  try {
+    var bytes = await node.exportAsync({ format: "PNG", constraint: { type: "SCALE", value: scale } });
+    return { bytes: bytes, scale: scale, origin: origin };
+  } catch (error) {
+    warnings.push("PNG export failed: " + String(error && error.message ? error.message : error));
+    return null;
+  }
 }
 
 async function componentRoots(node) {
@@ -380,8 +552,10 @@ async function exportComponent(requestedName) {
   if (roots.length === 0) throw new Error("The selection has no components.");
 
   var warnings = [];
+  // Image of the set itself when one set is selected (also for an instance), else the selected frame.
+  var image = await exportImage(roots.length === 1 ? roots[0] : node, warnings);
   var sets = [];
-  for (var i = 0; i < roots.length; i++) sets.push(await serializeSet(roots[i], warnings));
+  for (var i = 0; i < roots.length; i++) sets.push(await serializeSet(roots[i], warnings, image ? image.origin : null));
 
   var name = pascal(requestedName || node.name) || "Component";
   var fileKey = figma.fileKey || null;
@@ -391,10 +565,19 @@ async function exportComponent(requestedName) {
     file: { name: figma.root.name, key: fileKey },
     node: { id: node.id, name: node.name, type: node.type },
     url: fileKey ? "https://www.figma.com/design/" + fileKey + "/?node-id=" + node.id.replace(":", "-") : null,
+    image: image
+      ? { file: name + ".figma.png", scale: image.scale, width: round(image.origin.width), height: round(image.origin.height) }
+      : null,
     sets: sets,
     warnings: warnings,
   };
-  return { name: name + ".figma.json", content: JSON.stringify(spec, null, 2) + "\n", warnings: warnings, sets: sets.length };
+  return {
+    name: name + ".figma.json",
+    content: JSON.stringify(spec, null, 2) + "\n",
+    image: image ? { name: name + ".figma.png", bytes: image.bytes } : null,
+    warnings: warnings,
+    sets: sets.length,
+  };
 }
 
 function postSelection() {
@@ -421,6 +604,8 @@ figma.ui.onmessage = async function (message) {
   if (message.type === "export") {
     try {
       var files = await exportCollections();
+      var styles = await exportStyles();
+      if (styles.content) files.push(styles);
       figma.ui.postMessage({ type: "files", files: files, fileName: figma.root.name });
     } catch (error) {
       figma.ui.postMessage({ type: "error", message: String(error && error.message ? error.message : error) });

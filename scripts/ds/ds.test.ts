@@ -90,8 +90,9 @@ function mockFigma() {
   });
 
   const icon = { name: "Arrow", parent: { type: "COMPONENT_SET", name: "Icon" } };
-  const variant = (size: string, padding: number) => ({
+  const variant = (size: string, padding: number, y: number) => ({
     type: "COMPONENT", id: `v-${size}`, name: `Type=Brand, Size=${size}`, visible: true,
+    absoluteBoundingBox: { x: 1020, y: 2000 + y, width: 120, height: 48 },
     variantProperties: { Type: "Brand", Size: size },
     width: 120, height: 48, layoutMode: "HORIZONTAL", itemSpacing: 8, paddingTop: 12, paddingBottom: 12,
     paddingLeft: padding, paddingRight: padding, primaryAxisAlignItems: "CENTER", counterAxisAlignItems: "CENTER",
@@ -115,7 +116,11 @@ function mockFigma() {
       Size: { type: "VARIANT", defaultValue: "Lg", variantOptions: ["Md", "Lg"] },
       "Icon Right#12:0": { type: "BOOLEAN", defaultValue: false },
     },
-    children: [variant("Md", 12), variant("Lg", 16)],
+    children: [variant("Md", 12, 20), variant("Lg", 16, 88)],
+    absoluteBoundingBox: { x: 1000, y: 2000, width: 160, height: 156 },
+    absoluteRenderBounds: { x: 1000, y: 2000, width: 160, height: 156 },
+    exportAsync: async (settings: { format: string; constraint: { value: number } }) =>
+      new Uint8Array([settings.format === "PNG" ? 137 : 0, settings.constraint.value]),
   };
 
   const sent: unknown[] = [];
@@ -151,6 +156,14 @@ test("plugin component export resolves to token utilities in ds:spec", async () 
 
   const spec = JSON.parse(message.file.content) as ComponentSpec;
   assert.equal(spec.url, "https://www.figma.com/design/ABC123/?node-id=1-2");
+  assert.deepEqual(spec.image, { file: "Button.figma.png", scale: 2, width: 160, height: 156 });
+  assert.deepEqual(spec.sets[0]!.variants.map((v) => v.bounds), [
+    { x: 20, y: 20, width: 120, height: 48 },
+    { x: 20, y: 88, width: 120, height: 48 },
+  ]);
+  const image = (message.file as unknown as { image: { name: string; bytes: Record<string, number> } }).image;
+  assert.equal(image.name, "Button.figma.png");
+  assert.deepEqual(Object.values(image.bytes), [137, 2]);
   assert.deepEqual(Object.keys(spec.sets[0]!.properties), ["Type", "Size", "Icon Right"]);
 
   const summary = renderSpec(spec, await loadResolver(), "Size=Lg");

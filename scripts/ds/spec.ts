@@ -53,11 +53,20 @@ export type ComponentSpec = {
   file?: { name?: string; key?: string | null };
   node?: { id: string; name: string; type: string };
   url?: string | null;
+  /** The PNG the plugin saves next to the spec (whole set, `scale`x). */
+  image?: { file: string; scale: number; width: number; height: number } | null;
   sets: {
     name: string;
     id: string;
     properties: Record<string, { type: string; default?: unknown; values?: string[] }>;
-    variants: { name: string; id: string; props: Record<string, string>; tree: SpecNode }[];
+    variants: {
+      name: string;
+      id: string;
+      props: Record<string, string>;
+      tree: SpecNode;
+      /** Position on the exported PNG, in Figma px. */
+      bounds?: { x: number; y: number; width: number; height: number };
+    }[];
   }[];
   warnings?: string[];
 };
