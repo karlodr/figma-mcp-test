@@ -39,8 +39,19 @@ export type Finding = {
 type ClassUse = { value: string; line: number };
 
 type DesignSystem = Awaited<ReturnType<typeof __unstable__loadDesignSystem>>;
+export type TokenSystem = { ds: DesignSystem; colors: Set<string> };
 
-let designSystemPromise: Promise<{ ds: DesignSystem; colors: Set<string> }> | null = null;
+let designSystemPromise: Promise<TokenSystem> | null = null;
+
+/** Tailwind loaded with a given tokens.css instead of the app's (tests use fixture tokens). */
+export async function designSystemFromTokens(tokensCss: string): Promise<TokenSystem> {
+  const ds = await __unstable__loadDesignSystem(`@import "tailwindcss";\n${tokensCss}`, { base: ROOT });
+  return { ds, colors: tokenColors(tokensCss) };
+}
+
+function tokenColors(tokensCss: string): Set<string> {
+  return new Set([...tokensCss.matchAll(/^\s*--color-([\w-]+):/gm)].map((m) => m[1] ?? ""));
+}
 
 /** Loads Tailwind with the app's real CSS (tokens included). Cached per process. */
 export function loadDesignSystem() {
@@ -49,8 +60,7 @@ export function loadDesignSystem() {
     const css = await readFile(join(appDir, "globals.css"), "utf8");
     const ds = await __unstable__loadDesignSystem(css, { base: appDir });
     const tokens = await readFile(join(ROOT, "src/styles/tokens.css"), "utf8");
-    const colors = new Set([...tokens.matchAll(/^\s*--color-([\w-]+):/gm)].map((m) => m[1] ?? ""));
-    return { ds, colors };
+    return { ds, colors: tokenColors(tokens) };
   })();
   return designSystemPromise;
 }
@@ -157,8 +167,13 @@ function baseUtility(candidate: string): string {
   return (parts.at(-1) ?? candidate).replace(/^!/, "").replace(/!$/, "").replace(/^-/, "");
 }
 
-export async function auditClasses(component: string, file: string, code: string): Promise<Finding[]> {
-  const { ds, colors } = await loadDesignSystem();
+export async function auditClasses(
+  component: string,
+  file: string,
+  code: string,
+  system?: TokenSystem,
+): Promise<Finding[]> {
+  const { ds, colors } = system ?? (await loadDesignSystem());
   const findings: Finding[] = [];
   const uses = extractClassUses(code, file);
   const seen = new Map<string, number>();

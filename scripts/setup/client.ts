@@ -8,8 +8,8 @@
  *   - .env.local: FIGMA_FILE_KEY (created from .env.example when missing)
  *   - design-system.components reset to the empty template (it lists another client's nodes)
  *
- * Tokens are left alone: the seed tokens keep the app building until the first
- * `/sync-tokens` replaces them with the client's Figma export.
+ * Tokens are left alone. The template has none; the first `/sync-tokens` adds the
+ * client's Figma export.
  */
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";

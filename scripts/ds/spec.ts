@@ -222,6 +222,9 @@ export function renderSpec(spec: ComponentSpec, r: TokenResolver, variantFilter?
 export async function loadResolver(): Promise<TokenResolver> {
   const config = JSON.parse(await readFile(join(ROOT, "tokens/tokens.config.json"), "utf8")) as TokensConfig;
   const css = await readFile(join(ROOT, config.output), "utf8");
+  if (!/@theme/.test(css)) {
+    console.warn("! No tokens yet, so token references can't be mapped to utilities. Run /sync-tokens first.");
+  }
   return new TokenResolver(config, css);
 }
 

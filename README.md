@@ -1,6 +1,6 @@
 # Design System Starter
 
-A template for client projects: **Next.js 16 + Tailwind CSS v4**, with design tokens synced from Figma and a tested, documented component library. It ships with **no components**: each client's components are built from their own Figma file with `/component`. The tokens in `tokens/` are placeholders until the first `/sync-tokens`. You drive it from an agent (Claude Code), not a wizard.
+A template for client projects: **Next.js 16 + Tailwind CSS v4**, with design tokens synced from Figma and a tested, documented component library. It ships as a **clean slate**: no design tokens and no components. Each client's tokens come from their own Figma file with `/sync-tokens`, and their components with `/component`. You drive it from an agent (Claude Code), not a wizard.
 
 ## Start a new client project
 

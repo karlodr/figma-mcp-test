@@ -113,3 +113,9 @@ test("rejects unknown references", () => {
     /Unknown token reference \{a\.missing\}/,
   );
 });
+
+test("an empty token set renders a stub that says how to sync", () => {
+  const css = renderTailwindV4([], { output: "out.css", collections: {} });
+  assert.match(css, /No tokens yet/);
+  assert.doesNotMatch(css, /@theme|:root/);
+});

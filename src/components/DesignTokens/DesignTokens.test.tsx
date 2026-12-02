@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { expectNoA11yViolations } from "@/test/a11y";
 import { parseTokensCss, toCssLength } from "@/utils/parse-tokens-css";
 
 import { DesignTokens } from "./DesignTokens.component";
@@ -11,6 +12,8 @@ import { DesignTokens } from "./DesignTokens.component";
 vi.mock("@/styles/tokens.css?raw", () => ({
   default: readFileSync(join(process.cwd(), "src/styles/tokens.css"), "utf8"),
 }));
+
+const EMPTY_CSS = "/* No tokens yet. Export variables and styles with the Figma plugin, then run /sync-tokens. */\n";
 
 const SAMPLE_CSS = `
 /* Synced from Figma: Example System */
@@ -61,13 +64,23 @@ describe("parseTokensCss", () => {
 });
 
 describe("DesignTokens", () => {
-  it("renders the foundations header", () => {
-    render(<DesignTokens />);
+  it("renders every section of a synced token set", async () => {
+    const { container } = render(<DesignTokens css={SAMPLE_CSS} />);
 
     expect(screen.getByRole("heading", { name: /design tokens from figma/i })).toBeInTheDocument();
     expect(screen.getAllByText(/src\/styles\/tokens.css/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/^Total$/i)).toBeInTheDocument();
     expect(screen.getByText(/Shadcn aliases/i)).toBeInTheDocument();
     expect(screen.getByText(/Typography utilities/i)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /no tokens yet/i })).not.toBeInTheDocument();
+    await expectNoA11yViolations(container);
+  });
+
+  it("explains how to sync when there are no tokens yet", async () => {
+    const { container } = render(<DesignTokens css={EMPTY_CSS} />);
+
+    expect(screen.getByRole("heading", { name: /no tokens yet/i })).toBeInTheDocument();
+    expect(screen.getByText("/sync-tokens")).toBeInTheDocument();
+    await expectNoA11yViolations(container);
   });
 });
