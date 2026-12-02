@@ -4,9 +4,10 @@ import { join } from "node:path";
 import { test } from "node:test";
 import vm from "node:vm";
 
-import { auditClasses, extractClassUses } from "./audit.js";
+import { fixtureConfig, fixtureTokensCss } from "../test/fixtures.js";
+import { auditClasses, designSystemFromTokens, extractClassUses } from "./audit.js";
 import { addToBarrel, scaffoldFiles } from "./new-component.js";
-import { loadResolver, renderSpec, type ComponentSpec } from "./spec.js";
+import { TokenResolver, renderSpec, type ComponentSpec } from "./spec.js";
 
 const ROOT = join(import.meta.dirname, "../..");
 
@@ -33,7 +34,8 @@ test("extractClassUses reads cva/cn/className and skips variant names", () => {
 
 test("auditClasses flags unknown classes, raw colors, default palette and arbitrary values", async () => {
   const code = `const v = cva("bg-background-brand-default bg-neutral-900 hover:bg-backgrond-brand-default bg-[#ff0000] bg-red-500 w-[13px] group", {});`;
-  const findings = await auditClasses("X", "X.component.tsx", code);
+  const system = await designSystemFromTokens(await fixtureTokensCss());
+  const findings = await auditClasses("X", "X.component.tsx", code, system);
   const byRule = Object.fromEntries(findings.map((f) => [f.message.match(/"([^"]+)"/)?.[1], f.rule]));
   assert.deepEqual(byRule, {
     "hover:bg-backgrond-brand-default": "unknown-class",
@@ -166,7 +168,7 @@ test("plugin component export resolves to token utilities in ds:spec", async () 
   assert.deepEqual(Object.values(image.bytes), [137, 2]);
   assert.deepEqual(Object.keys(spec.sets[0]!.properties), ["Type", "Size", "Icon Right"]);
 
-  const summary = renderSpec(spec, await loadResolver(), "Size=Lg");
+  const summary = renderSpec(spec, new TokenResolver(await fixtureConfig(), await fixtureTokensCss()), "Size=Lg");
   assert.match(summary, /Variants: 1 of 2 matching Size=Lg/);
   assert.match(summary, /background: #9629CC \{semantic\.background\.brand\.default\} → bg-background-brand-default/);
   assert.match(summary, /gap: 8px \{layout\.spacing\.8\} → gap-8/);

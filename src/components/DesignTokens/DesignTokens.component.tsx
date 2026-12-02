@@ -18,14 +18,29 @@ import {
   type TokenSection,
 } from "@/utils/parse-tokens-css";
 
+/** Neutral colors and fonts for the catalog itself, so it never depends on a client's token names. */
+const ui = {
+  font: "system-ui, sans-serif",
+  mono: "ui-monospace, monospace",
+  text: "#1a1a1a",
+  textSecondary: "#4a4a4a",
+  textMuted: "#5f5f5f",
+  border: "#dddddd",
+  page: "#ffffff",
+  panel: "#f3f3f3",
+  accent: "#1d4ed8",
+};
+
 export type DesignTokensProps = {
   className?: string;
+  /** Defaults to the generated src/styles/tokens.css. */
+  css?: string;
 };
 
 const page: CSSProperties = {
-  fontFamily: "var(--font-family-secondary, Inter, sans-serif)",
-  background: "var(--surface-page, #fff)",
-  color: "var(--content-primary, #1a1a1a)",
+  fontFamily: ui.font,
+  background: ui.page,
+  color: ui.text,
   minHeight: "100vh",
   padding: "40px 24px 80px",
 };
@@ -39,7 +54,7 @@ const container: CSSProperties = {
 };
 
 const sectionTitle: CSSProperties = {
-  fontFamily: "var(--font-family-primary, Montserrat, sans-serif)",
+  fontFamily: ui.font,
   fontSize: 22,
   fontWeight: 600,
   margin: 0,
@@ -47,7 +62,7 @@ const sectionTitle: CSSProperties = {
 };
 
 const mono: CSSProperties = {
-  fontFamily: "var(--font-family-mono, monospace)",
+  fontFamily: ui.mono,
   fontSize: 12,
 };
 
@@ -76,7 +91,7 @@ function ColorScaleRow({ scale }: { scale: ColorScale }) {
           fontSize: 13,
           fontWeight: 600,
           textTransform: "capitalize",
-          color: "var(--content-secondary)",
+          color: ui.textSecondary,
         }}
       >
         {scale.family}
@@ -87,7 +102,7 @@ function ColorScaleRow({ scale }: { scale: ColorScale }) {
           gridTemplateColumns: `repeat(${scale.tokens.length}, minmax(0, 1fr))`,
           borderRadius: 12,
           overflow: "hidden",
-          border: "1px solid var(--border-tertiary, #ccc)",
+          border: `1px solid ${ui.border}`,
           boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
         }}
       >
@@ -138,8 +153,8 @@ function SemanticColorCard({ token }: { token: DesignToken }) {
       style={{
         borderRadius: 12,
         overflow: "hidden",
-        border: "1px solid var(--border-tertiary, #ccc)",
-        background: "var(--surface-page, #fff)",
+        border: `1px solid ${ui.border}`,
+        background: ui.page,
         boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
       }}
     >
@@ -147,12 +162,12 @@ function SemanticColorCard({ token }: { token: DesignToken }) {
         style={{
           height: 72,
           background: bg,
-          borderBottom: "1px solid var(--border-tertiary, #ccc)",
+          borderBottom: `1px solid ${ui.border}`,
         }}
       />
       <div style={{ padding: "12px 14px", display: "flex", flexDirection: "column", gap: 4 }}>
-        <span style={{ ...mono, color: "var(--content-primary)" }}>{shortName(token.name)}</span>
-        <span style={{ ...mono, color: "var(--content-tertiary)" }}>{token.value}</span>
+        <span style={{ ...mono, color: ui.text }}>{shortName(token.name)}</span>
+        <span style={{ ...mono, color: ui.textMuted }}>{token.value}</span>
         {isLight ? (
           <span
             style={{
@@ -160,10 +175,10 @@ function SemanticColorCard({ token }: { token: DesignToken }) {
               padding: "4px 8px",
               borderRadius: 6,
               background: bg,
-              color: "var(--content-primary)",
+              color: ui.text,
               fontSize: 13,
               width: "fit-content",
-              border: "1px solid var(--border-tertiary)",
+              border: `1px solid ${ui.border}`,
             }}
           >
             Sample text
@@ -193,8 +208,8 @@ function AliasCard({ token }: { token: DesignToken }) {
     <div
       style={{
         borderRadius: 12,
-        border: "1px solid var(--border-tertiary, #ccc)",
-        background: "var(--surface-page, #fff)",
+        border: `1px solid ${ui.border}`,
+        background: ui.page,
         overflow: "hidden",
       }}
     >
@@ -203,13 +218,13 @@ function AliasCard({ token }: { token: DesignToken }) {
           style={{
             height: 56,
             background: `var(${token.name})`,
-            borderBottom: "1px solid var(--border-tertiary, #ccc)",
+            borderBottom: `1px solid ${ui.border}`,
           }}
         />
       ) : null}
       <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 4 }}>
-        <span style={{ ...mono, color: "var(--content-primary)" }}>{shortName(token.name)}</span>
-        <span style={{ ...mono, color: "var(--content-tertiary)" }}>{token.value}</span>
+        <span style={{ ...mono, color: ui.text }}>{shortName(token.name)}</span>
+        <span style={{ ...mono, color: ui.textMuted }}>{token.value}</span>
       </div>
     </div>
   );
@@ -224,22 +239,22 @@ function SpacingRow({ token }: { token: DesignToken }) {
         alignItems: "center",
         gap: 16,
         padding: "10px 0",
-        borderBottom: "1px solid var(--border-tertiary, #eee)",
+        borderBottom: `1px solid ${ui.border}`,
       }}
     >
-      <span style={{ ...mono, color: "var(--content-primary)" }}>{shortName(token.name)}</span>
-      <div style={{ background: "var(--surface-l1, #f3f3f3)", borderRadius: 6, padding: 8 }}>
+      <span style={{ ...mono, color: ui.text }}>{shortName(token.name)}</span>
+      <div style={{ background: ui.panel, borderRadius: 6, padding: 8 }}>
         <div
           style={{
             height: 24,
             width: token.value,
             maxWidth: "100%",
             borderRadius: 4,
-            background: "var(--primitive-green-500, #4EA32D)",
+            background: ui.accent,
           }}
         />
       </div>
-      <span style={{ ...mono, color: "var(--content-tertiary)", textAlign: "right" }}>
+      <span style={{ ...mono, color: ui.textMuted, textAlign: "right" }}>
         {token.value}
       </span>
     </div>
@@ -256,23 +271,23 @@ function RadiusRow({ token }: { token: DesignToken }) {
         gap: 10,
         padding: 16,
         borderRadius: 12,
-        border: "1px solid var(--border-tertiary, #ccc)",
-        background: "var(--surface-page, #fff)",
+        border: `1px solid ${ui.border}`,
+        background: ui.page,
       }}
     >
       <div
         style={{
           width: 72,
           height: 72,
-          border: "2px solid var(--primitive-green-500, #4EA32D)",
-          background: "var(--surface-l1, #f3f3f3)",
+          border: `2px solid ${ui.accent}`,
+          background: ui.panel,
           borderRadius: token.value,
         }}
       />
-      <span style={{ ...mono, fontSize: 11, color: "var(--content-primary)" }}>
+      <span style={{ ...mono, fontSize: 11, color: ui.text }}>
         {shortName(token.name)}
       </span>
-      <span style={{ ...mono, fontSize: 11, color: "var(--content-tertiary)" }}>{token.value}</span>
+      <span style={{ ...mono, fontSize: 11, color: ui.textMuted }}>{token.value}</span>
     </div>
   );
 }
@@ -296,20 +311,18 @@ function TypeSpecimen({ tokens }: { tokens: DesignToken[] }) {
     .replace(/-size$/, "")
     .replace(/-/g, " ");
 
-  const isHeadingOrLabel = label.includes("heading") || label.includes("label");
-  const fontFamily = isHeadingOrLabel
-    ? "var(--font-family-primary)"
-    : "var(--font-family-secondary)";
+  // Shows the type in the project's main font (Tailwind's --font-sans) when tokens define one.
+  const fontFamily = "var(--font-sans, system-ui, sans-serif)";
 
   const desktopStyle: CSSProperties = {
     ...typeStyleFromTokens(tokens, false),
     fontFamily,
-    color: "var(--content-primary)",
+    color: ui.text,
   };
 
   const hasMobile = Boolean(pickTypeTokenValue(tokens, "-size", true));
   const mobileStyle: CSSProperties | null = hasMobile
-    ? { ...typeStyleFromTokens(tokens, true), fontFamily, color: "var(--content-primary)" }
+    ? { ...typeStyleFromTokens(tokens, true), fontFamily, color: ui.text }
     : null;
 
   const meta = [
@@ -327,8 +340,8 @@ function TypeSpecimen({ tokens }: { tokens: DesignToken[] }) {
       style={{
         padding: "16px 20px",
         borderRadius: 12,
-        border: "1px solid var(--border-tertiary, #ccc)",
-        background: "var(--surface-page, #fff)",
+        border: `1px solid ${ui.border}`,
+        background: ui.page,
         display: "flex",
         flexDirection: "column",
         gap: 6,
@@ -339,7 +352,7 @@ function TypeSpecimen({ tokens }: { tokens: DesignToken[] }) {
           margin: 0,
           fontSize: 12,
           fontWeight: 600,
-          color: "var(--content-tertiary)",
+          color: ui.textMuted,
           textTransform: "capitalize",
         }}
       >
@@ -348,11 +361,11 @@ function TypeSpecimen({ tokens }: { tokens: DesignToken[] }) {
       <p style={desktopStyle}>The quick brown fox jumps over the lazy dog</p>
       {mobileStyle ? (
         <>
-          <p style={{ margin: 0, fontSize: 11, color: "var(--content-tertiary)" }}>Mobile</p>
+          <p style={{ margin: 0, fontSize: 11, color: ui.textMuted }}>Mobile</p>
           <p style={mobileStyle}>The quick brown fox jumps over the lazy dog</p>
         </>
       ) : null}
-      <p style={{ ...mono, color: "var(--content-tertiary)", margin: 0 }}>{meta}</p>
+      <p style={{ ...mono, color: ui.textMuted, margin: 0 }}>{meta}</p>
     </div>
   );
 }
@@ -427,12 +440,12 @@ function SectionShell({
           alignItems: "baseline",
           justifyContent: "space-between",
           gap: 16,
-          borderBottom: "2px solid var(--border-tertiary, #eee)",
+          borderBottom: `2px solid ${ui.border}`,
           paddingBottom: 12,
         }}
       >
         <h2 style={sectionTitle}>{title}</h2>
-        <span style={{ fontSize: 13, color: "var(--content-tertiary)" }}>{count} variables</span>
+        <span style={{ fontSize: 13, color: ui.textMuted }}>{count} variables</span>
       </div>
       {children}
     </section>
@@ -524,13 +537,13 @@ function GenericSection({ section }: { section: TokenSection }) {
                 style={{
                   padding: 20,
                   borderRadius: 12,
-                  border: "1px solid var(--border-tertiary)",
+                  border: `1px solid ${ui.border}`,
                   fontFamily: token.value,
                   fontSize: 28,
                 }}
               >
                 {token.value}
-                <div style={{ ...mono, fontSize: 12, marginTop: 8, color: "var(--content-tertiary)" }}>
+                <div style={{ ...mono, fontSize: 12, marginTop: 8, color: ui.textMuted }}>
                   {shortName(token.name)}
                 </div>
               </div>
@@ -567,14 +580,14 @@ function TokenRow({ token }: { token: DesignToken }) {
         gridTemplateColumns: "1fr auto",
         gap: 16,
         padding: "12px 0",
-        borderBottom: "1px solid var(--border-tertiary, #eee)",
+        borderBottom: `1px solid ${ui.border}`,
       }}
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        <span style={{ ...mono, color: "var(--content-primary)" }}>{token.name}</span>
-        {hint ? <span style={{ fontSize: 12, color: "var(--content-link)" }}>{hint}</span> : null}
+        <span style={{ ...mono, color: ui.text }}>{token.name}</span>
+        {hint ? <span style={{ fontSize: 12, color: ui.accent }}>{hint}</span> : null}
       </div>
-      <span style={{ ...mono, color: "var(--content-tertiary)" }}>{token.value}</span>
+      <span style={{ ...mono, color: ui.textMuted }}>{token.value}</span>
     </div>
   );
 }
@@ -587,16 +600,16 @@ function UtilityRow({ token }: { token: DesignToken }) {
         gridTemplateColumns: "180px 1fr",
         gap: 16,
         padding: "14px 0",
-        borderBottom: "1px solid var(--border-tertiary, #eee)",
+        borderBottom: `1px solid ${ui.border}`,
         alignItems: "center",
       }}
     >
-      <span style={{ ...mono, color: "var(--content-primary)" }}>{token.name}</span>
+      <span style={{ ...mono, color: ui.text }}>{token.name}</span>
       <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        <span className={token.name} style={{ color: "var(--content-primary)" }}>
+        <span className={token.name} style={{ color: ui.text }}>
           The quick brown fox jumps over the lazy dog
         </span>
-        <span style={{ ...mono, color: "var(--content-tertiary)" }}>{token.value}</span>
+        <span style={{ ...mono, color: ui.textMuted }}>{token.value}</span>
       </div>
     </div>
   );
@@ -619,9 +632,9 @@ function ModePreview({ modes }: { modes: string[] }) {
             key={modeName}
             style={{
               borderRadius: 12,
-              border: "1px solid var(--border-tertiary, #ccc)",
-              background: "var(--background, var(--surface-page, #fff))",
-              color: "var(--foreground, var(--content-primary, #1a1a1a))",
+              border: `1px solid ${ui.border}`,
+              background: `var(--background, ${ui.page})`,
+              color: `var(--foreground, ${ui.text})`,
               padding: 16,
               minHeight: 96,
               display: "flex",
@@ -630,7 +643,7 @@ function ModePreview({ modes }: { modes: string[] }) {
             }}
           >
             <span style={{ fontSize: 13, fontWeight: 600, textTransform: "capitalize" }}>{modeName}</span>
-            <span style={{ ...mono, color: "var(--muted-foreground, var(--content-tertiary))" }}>
+            <span style={{ ...mono, color: `var(--muted-foreground, ${ui.textMuted})` }}>
               {modes.length > 0 ? "Detected in tokens.css" : "No dark/theme selector found"}
             </span>
           </div>
@@ -640,8 +653,8 @@ function ModePreview({ modes }: { modes: string[] }) {
   );
 }
 
-export function DesignTokens({ className }: DesignTokensProps) {
-  const parsed = parseTokensCss(tokensCss);
+export function DesignTokens({ className, css = tokensCss }: DesignTokensProps) {
+  const parsed = parseTokensCss(css);
   const sections = consolidateSections(parsed.sections);
   const totalVariables =
     parsed.sections.reduce((sum, section) => sum + section.tokens.length, 0) +
@@ -659,7 +672,7 @@ export function DesignTokens({ className }: DesignTokensProps) {
               fontWeight: 600,
               letterSpacing: "0.08em",
               textTransform: "uppercase",
-              color: "var(--content-link, #129BD1)",
+              color: ui.accent,
             }}
           >
             Foundations
@@ -667,7 +680,7 @@ export function DesignTokens({ className }: DesignTokensProps) {
           <h1
             style={{
               margin: 0,
-              fontFamily: "var(--font-family-primary, Montserrat, sans-serif)",
+              fontFamily: ui.font,
               fontSize: 36,
               fontWeight: 600,
               letterSpacing: "-0.03em",
@@ -675,9 +688,9 @@ export function DesignTokens({ className }: DesignTokensProps) {
           >
             Design tokens from Figma
           </h1>
-          <p style={{ margin: 0, maxWidth: 640, lineHeight: 1.6, color: "var(--content-secondary)" }}>
+          <p style={{ margin: 0, maxWidth: 640, lineHeight: 1.6, color: ui.textSecondary }}>
             Visual catalog of all variables synced to{" "}
-            <code style={{ ...mono, background: "var(--surface-l1)", padding: "2px 6px", borderRadius: 4 }}>
+            <code style={{ ...mono, background: ui.panel, padding: "2px 6px", borderRadius: 4 }}>
               src/styles/tokens.css
             </code>
             . Re-sync from Figma to refresh this page.
@@ -689,26 +702,41 @@ export function DesignTokens({ className }: DesignTokensProps) {
               gap: 16,
               padding: 16,
               borderRadius: 12,
-              background: "var(--surface-l1, #f3f3f3)",
-              border: "1px solid var(--border-tertiary, #ddd)",
+              background: ui.panel,
+              border: `1px solid ${ui.border}`,
             }}
           >
             <div>
-              <p style={{ margin: "0 0 4px", fontSize: 12, color: "var(--content-tertiary)" }}>Total</p>
+              <p style={{ margin: "0 0 4px", fontSize: 12, color: ui.textMuted }}>Total</p>
               <p style={{ margin: 0, fontSize: 24, fontWeight: 600 }}>{totalVariables}</p>
             </div>
             <div>
-              <p style={{ margin: "0 0 4px", fontSize: 12, color: "var(--content-tertiary)" }}>Collections</p>
+              <p style={{ margin: "0 0 4px", fontSize: 12, color: ui.textMuted }}>Collections</p>
               <p style={{ margin: 0, fontSize: 24, fontWeight: 600 }}>{parsed.sections.length}</p>
             </div>
             <div style={{ gridColumn: "1 / -1" }}>
-              <p style={{ margin: "0 0 4px", fontSize: 12, color: "var(--content-tertiary)" }}>Figma source</p>
+              <p style={{ margin: "0 0 4px", fontSize: 12, color: ui.textMuted }}>Figma source</p>
               <p style={{ margin: 0, ...mono, fontSize: 11, wordBreak: "break-all" }}>
                 {parsed.sourceComment ?? "Not synced yet"}
               </p>
             </div>
           </div>
         </header>
+
+        {totalVariables === 0 ? (
+          <section
+            aria-labelledby="no-tokens"
+            style={{ padding: 24, borderRadius: 12, border: `1px dashed ${ui.border}`, background: ui.panel }}
+          >
+            <h2 id="no-tokens" style={sectionTitle}>
+              No tokens yet
+            </h2>
+            <p style={{ margin: "8px 0 0", lineHeight: 1.6, color: ui.textSecondary }}>
+              Export variables and styles with the Figma plugin, then run <code style={mono}>/sync-tokens</code> in
+              Claude Code. This page fills in from the generated tokens.
+            </p>
+          </section>
+        ) : null}
 
         {sections.map((section) =>
           isColorSection(section.title) ? (
@@ -743,22 +771,22 @@ export function DesignTokens({ className }: DesignTokensProps) {
             <div
               style={{
                 borderRadius: 12,
-                border: "1px solid var(--border-tertiary)",
+                border: `1px solid ${ui.border}`,
                 overflow: "hidden",
               }}
             >
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                 <thead>
-                  <tr style={{ background: "var(--surface-l1)", textAlign: "left" }}>
+                  <tr style={{ background: ui.panel, textAlign: "left" }}>
                     <th style={{ padding: "12px 16px", fontWeight: 600 }}>Theme token</th>
                     <th style={{ padding: "12px 16px", fontWeight: 600 }}>Maps to</th>
                   </tr>
                 </thead>
                 <tbody>
                   {parsed.themeMappings.map((mapping) => (
-                    <tr key={mapping.name} style={{ borderTop: "1px solid var(--border-tertiary)" }}>
+                    <tr key={mapping.name} style={{ borderTop: `1px solid ${ui.border}` }}>
                       <td style={{ ...mono, padding: "10px 16px" }}>{mapping.name}</td>
-                      <td style={{ ...mono, padding: "10px 16px", color: "var(--content-tertiary)" }}>
+                      <td style={{ ...mono, padding: "10px 16px", color: ui.textMuted }}>
                         {mapping.value}
                       </td>
                     </tr>
@@ -783,7 +811,7 @@ export function DesignTokens({ className }: DesignTokensProps) {
           </SectionShell>
         ) : null}
 
-        <ModePreview modes={parsed.modes} />
+        {totalVariables > 0 ? <ModePreview modes={parsed.modes} /> : null}
       </div>
     </div>
   );

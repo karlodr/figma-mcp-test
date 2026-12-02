@@ -1,46 +1,5 @@
 {
   "output": "src/styles/tokens.css",
-  "collections": {
-    "primitives": {
-      "title": "Primitive",
-      "prefix": "primitive"
-    },
-    "semantic": {
-      "title": "Semantic"
-    },
-    "typography": {
-      "title": "Typography"
-    },
-    "layout": {
-      "title": "Layout"
-    },
-    "styles": {
-      "title": "Styles (Figma text and effect styles)"
-    },
-    "shadcn": {
-      "title": "shadcn bridge",
-      "layer": "base"
-    }
-  },
-  "modeSelector": "[data-theme=\"{mode}\"]",
-  "theme": {
-    "groups": {
-      "spacing": "spacing",
-      "radius": "radius",
-      "breakpoint": "breakpoint",
-      "font-family": "font"
-    },
-    "aliases": {
-      "--font-sans": "font-family-primary"
-    }
-  },
-  "typography": {
-    "group": "type",
-    "fontFamily": "font-family-primary",
-    "viewports": {
-      "mobile": null,
-      "desktop": "m"
-    },
-    "scales": true
-  }
+  "collections": {},
+  "modeSelector": "[data-theme=\"{mode}\"]"
 }

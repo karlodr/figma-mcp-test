@@ -15,17 +15,20 @@ Figma variables ──(figma-plugin)──► tokens/*.tokens.json ──(pnpm t
 
 | File | Source |
 |---|---|
-| `primitives`, `semantic`, `typography`, `layout` `.tokens.json` | Seeded from the old `tokens.css`. **Replace with the Figma export** (see `figma-plugin/README.md`) |
-| `styles.tokens.json` | Figma **text styles** and **effect styles**, exported by the plugin next to the variables. Not in the template; it appears after the first export |
-| `shadcn.tokens.json` | Hand-maintained bridge to shadcn/ui names (`--primary`, `--card`…). Point values at semantic tokens |
+| `<collection>.tokens.json` | One file per Figma variable collection, exported by the plugin (see `figma-plugin/README.md`) |
+| `styles.tokens.json` | Figma **text styles** and **effect styles**, exported by the plugin next to the variables |
+| Hand-written files (optional) | E.g. a bridge to shadcn/ui names (`--primary`, `--card`…) whose values reference the client's tokens |
 | `tokens.config.json` | How tokens become CSS (see below) |
+
+The template ships with **no tokens**: only `tokens.config.json` with no collections. The first `/sync-tokens` adds the client's export and fills in the config. Until then `tokens.css` is a single comment.
 
 ## `tokens.config.json`
 
 | Key | Meaning |
 |---|---|
-| `collections.<name>.prefix` | CSS variable prefix. `primitives` + `"primitive"` → `--primitive-brand-500`. Without a prefix the collection name is dropped: `--background-brand-default` |
-| `collections.<name>.layer` | Emit inside `@layer <layer> { :root {…} }` (used for the shadcn bridge) |
+| `collections.<name>` | Every collection must be registered here, in output order, with a `title` |
+| `collections.<name>.prefix` | CSS variable prefix. `primitives` + `"primitive"` → `--primitive-brand-500`. Without a prefix the collection name is dropped: `semantic.background.brand` → `--background-brand` |
+| `collections.<name>.layer` | Emit inside `@layer <layer> { :root {…} }` (e.g. a shadcn bridge) |
 | `collections.<name>.modeSelector` | Selector for this collection's extra modes (default: top-level `modeSelector`) |
 | `modeSelector` | Selector for non-default modes, e.g. `[data-theme="{mode}"]` → `[data-theme="dark"]` |
 | `theme.groups` | Token group → Tailwind namespace (`spacing` → `--spacing-*` → `p-16`). Colors are always mapped to `--color-*` |
@@ -38,8 +41,8 @@ Figma variables ──(figma-plugin)──► tokens/*.tokens.json ──(pnpm t
 
 1. `:root`: every token. Aliases stay as `var(--…)` chains.
 2. `[data-theme="…"]`: overrides for non-default Figma modes (dark, brand B…).
-3. `@layer base`: the shadcn bridge.
-4. `@theme inline`: Tailwind utilities (`bg-background-brand-default`, `p-16`, `rounded-md`, `font-primary`, `m:` …). Breakpoints are fixed values because `@media` can't read variables.
+3. `@layer base`: collections with `"layer": "base"` (e.g. a shadcn bridge).
+4. `@theme inline`: Tailwind utilities (e.g. `bg-background-brand`, `p-16`, `rounded-md`, `font-primary`, `md:` …, depending on the client's names). Breakpoints are fixed values because `@media` can't read variables.
 5. `@utility text-*`: one class per type style (`text-heading-xl`), switching to desktop values at the configured breakpoint.
 
 ## Text and effect styles (`styles.tokens.json`)

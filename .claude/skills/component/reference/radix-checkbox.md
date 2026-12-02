@@ -7,7 +7,7 @@ Copy this structure for any interactive widget (checkbox, switch, radio group, s
 - Radix states are styled with `aria-*:` and `data-[state=…]:` variants.
 - `enabled:` goes in front of interactive colours, so a disabled control stays grey.
 
-The token class names below come from the template's seed tokens. Use the client's tokens from `pnpm ds:spec <Name>` and `src/styles/tokens.css` instead.
+The token class names below are examples from an earlier design system. Use the client's tokens from `pnpm ds:spec <Name>` and `src/styles/tokens.css` instead.
 
 ## Checkbox.component.tsx
 ```tsx

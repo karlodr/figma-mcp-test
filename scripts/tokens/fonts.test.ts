@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { loadConfig, loadTokens } from "./build.js";
+import { fixtureTokens } from "../test/fixtures.js";
 import {
   downloadGoogleFamily,
   fontNeeds,
@@ -35,8 +35,8 @@ test("fontNeeds loads the first family of each stack, with weights and italics",
   );
 });
 
-test("the template's own tokens need Montserrat and Inter", async () => {
-  const families = fontNeeds(await loadTokens(await loadConfig())).map((n) => n.family);
+test("the sample token set needs Montserrat and Inter", async () => {
+  const families = fontNeeds(await fixtureTokens()).map((n) => n.family);
   assert.deepEqual(families, ["Inter", "Montserrat"]);
 });
 
