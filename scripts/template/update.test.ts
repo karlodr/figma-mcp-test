@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 
-import { applyPlan, mergePackageJson, planUpdate } from "./update.js";
+import { applyPlan, formatPlan, mergePackageJson, planUpdate } from "./update.js";
 
 const dirs: string[] = [];
 after(() => Promise.all(dirs.map((d) => rm(d, { recursive: true, force: true }))));
@@ -150,4 +150,30 @@ test("a pristine copy finds its exact base, and an update of nothing only record
   assert.equal(plan.baseNote, "detected: template commit matching this copy's files");
   assert.deepEqual(plan.files, []);
   assert.match(plan.packageJson.content ?? "", new RegExp(`"commit": "${git(template, "rev-parse", "HEAD").trim()}"`));
+});
+
+test("executable bits follow the template: new hook scripts land executable, mode-only changes apply", async () => {
+  const { template, client } = await setup();
+  await write(template, { "scripts/hooks/new.sh": "#!/usr/bin/env bash\necho hi\n", "scripts/tokens/gen.ts": "gen\n" });
+  await chmod(join(template, "scripts/hooks/new.sh"), 0o755);
+  await chmod(join(template, "scripts/build.ts"), 0o755); // content unchanged, mode only
+  git(template, "add", "-A");
+  git(template, "commit", "-q", "-m", "v2: new hook");
+
+  const plan = await planUpdate(client);
+  const byPath = Object.fromEntries(plan.files.map((f) => [f.path, f]));
+  assert.equal(byPath["scripts/hooks/new.sh"]?.action, "add");
+  assert.equal(byPath["scripts/build.ts"]?.action, "update");
+  assert.equal(byPath["scripts/build.ts"]?.note, "now executable");
+
+  await applyPlan(client, plan);
+  assert.ok((await stat(join(client, "scripts/hooks/new.sh"))).mode & 0o100, "new hook is executable");
+  assert.ok((await stat(join(client, "scripts/build.ts"))).mode & 0o100, "mode-only change applied");
+  assert.equal((await stat(join(client, "scripts/tokens/gen.ts"))).mode & 0o111, 0, "regular files stay non-executable");
+  assert.match(formatPlan(plan, true), /pnpm tokens:build && pnpm fonts:sync/, "generator change asks to regenerate the CSS");
+
+  git(client, "add", "-A");
+  git(client, "commit", "-q", "-m", "template update");
+  const again = await planUpdate(client);
+  assert.deepEqual(again.files, [], "nothing left once modes match");
 });

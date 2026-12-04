@@ -19,7 +19,7 @@
  * whose managed files match this copy exactly, else the closest one.
  */
 import { execFile } from "node:child_process";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 
@@ -36,7 +36,14 @@ export type FileAction =
   | "conflict"
   | "keep-local";
 
-export type PlannedFile = { path: string; action: FileAction; content?: Buffer | null; note?: string };
+export type PlannedFile = {
+  path: string;
+  action: FileAction;
+  content?: Buffer | null;
+  note?: string;
+  /** The template's version is executable (git mode 100755). */
+  executable?: boolean;
+};
 
 export type UpdatePlan = {
   repo: string;
@@ -69,28 +76,43 @@ async function gitBuffer(cwd: string, args: string[]): Promise<Buffer | null> {
   }
 }
 
-/** path → blob sha for the managed paths at a commit. */
+/**
+ * A file's identity is "<mode>:<blob sha>", so an executable-bit change counts as a
+ * change and new hook scripts land executable. Modes: 100644 regular, 100755 executable.
+ */
+const fileKey = (mode: string, sha: string) => `${mode}:${sha}`;
+const shaOf = (key: string) => key.slice(key.indexOf(":") + 1);
+const isExecutable = (key: string | null) => key?.startsWith("100755:") ?? false;
+
+/** path → "<mode>:<sha>" for the managed paths at a commit. */
 async function treeBlobs(cwd: string, commit: string, paths: string[]): Promise<Map<string, string>> {
   const { stdout } = await git(cwd, ["ls-tree", "-r", commit, "--", ...paths]);
   const blobs = new Map<string, string>();
   for (const line of stdout.split("\n").filter(Boolean)) {
     const [meta = "", path = ""] = line.split("\t");
-    const [, type, sha] = meta.split(" ");
-    if (type === "blob" && sha) blobs.set(path, sha);
+    const [mode = "", type, sha] = meta.split(" ");
+    if (type === "blob" && sha) blobs.set(path, fileKey(mode, sha));
   }
   return blobs;
 }
 
-/** Blob shas of the working copy files (hash-object, so they compare with tree blobs). */
+/** "<mode>:<sha>" of the working copy files (hash-object, so they compare with tree blobs). */
 async function workingBlobs(cwd: string, paths: string[]): Promise<Map<string, string>> {
   const result = new Map<string, string>();
-  const existing: string[] = [];
+  const existing: { path: string; mode: string }[] = [];
   for (const path of paths) {
-    if (await readFile(join(cwd, path)).then(() => true, () => false)) existing.push(path);
+    const info = await stat(join(cwd, path)).catch(() => null);
+    if (info?.isFile()) existing.push({ path, mode: info.mode & 0o111 ? "100755" : "100644" });
   }
   if (existing.length === 0) return result;
-  const { stdout } = await git(cwd, ["hash-object", "--", ...existing]);
-  stdout.split("\n").filter(Boolean).forEach((sha, i) => result.set(existing[i] ?? "", sha));
+  const { stdout } = await git(cwd, ["hash-object", "--", ...existing.map((e) => e.path)]);
+  stdout
+    .split("\n")
+    .filter(Boolean)
+    .forEach((sha, i) => {
+      const entry = existing[i];
+      if (entry) result.set(entry.path, fileKey(entry.mode, sha));
+    });
   return result;
 }
 
@@ -245,10 +267,14 @@ export async function planUpdate(cwd: string, options: { ref?: string; repo?: st
     const t = targetBlobs.get(path) ?? null;
     const o = ourBlobs.get(path) ?? null;
     if (o === t) continue; // already the template's version (or both deleted)
+    const executable = isExecutable(t);
     if (o === b) {
       // untouched here since base → follow the template
       if (t === null) files.push({ path, action: "delete", content: null });
-      else files.push({ path, action: b === null ? "add" : "update", content: await gitBuffer(cwd, ["cat-file", "blob", t]) });
+      else {
+        const note = o !== null && shaOf(o) === shaOf(t) ? (executable ? "now executable" : "no longer executable") : undefined;
+        files.push({ path, action: b === null ? "add" : "update", content: await gitBuffer(cwd, ["cat-file", "blob", shaOf(t)]), executable, note });
+      }
       continue;
     }
     if (t === b) {
@@ -266,12 +292,19 @@ export async function planUpdate(cwd: string, options: { ref?: string; repo?: st
     }
     const [ours, baseContent, theirs] = await Promise.all([
       readFile(join(cwd, path)),
-      gitBuffer(cwd, ["cat-file", "blob", b]),
-      gitBuffer(cwd, ["cat-file", "blob", t]),
+      gitBuffer(cwd, ["cat-file", "blob", shaOf(b)]),
+      gitBuffer(cwd, ["cat-file", "blob", shaOf(t)]),
     ]);
     const merged = await mergeFile(ours, baseContent!, theirs!);
     if (!merged) files.push({ path, action: "conflict", note: "binary file changed on both sides" });
-    else files.push({ path, action: merged.conflict ? "conflict" : "merge", content: merged.content, note: merged.conflict ? "conflict markers written" : undefined });
+    else
+      files.push({
+        path,
+        action: merged.conflict ? "conflict" : "merge",
+        content: merged.content,
+        executable,
+        note: merged.conflict ? "conflict markers written" : undefined,
+      });
   }
 
   // package.json: managed keys only, plus the new base commit
@@ -297,6 +330,7 @@ export async function applyPlan(cwd: string, plan: UpdatePlan): Promise<void> {
     else if (file.content && file.action !== "keep-local") {
       await mkdir(dirname(path), { recursive: true });
       await writeFile(path, file.content);
+      await chmod(path, file.executable ? 0o755 : 0o644);
     }
   }
   if (plan.packageJson.content) await writeFile(join(cwd, "package.json"), plan.packageJson.content);
@@ -321,7 +355,10 @@ export function formatPlan(plan: UpdatePlan, applied: boolean): string {
   lines.push("");
   if (!applied) lines.push("Dry run. Apply with: pnpm template:update --apply");
   else {
-    lines.push("Applied. Next: pnpm install, then pnpm check. Review with git diff before committing.");
+    const regenerate = changed.some((f) => f.path.startsWith("scripts/tokens/"))
+      ? ", then pnpm tokens:build && pnpm fonts:sync (the token generator changed; commit the regenerated CSS with the update)"
+      : "";
+    lines.push(`Applied. Next: pnpm install${regenerate}, then pnpm check. Review with git diff before committing.`);
     if (conflicts) lines.push(`${conflicts} conflict(s): resolve the <<<<<<< markers / listed entries, then pnpm check.`);
   }
   return lines.join("\n");

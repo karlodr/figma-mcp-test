@@ -61,6 +61,7 @@ tokens/                   # DTCG token JSON (source of truth) + tokens.config.js
 figma-plugin/             # Private Figma plugin: variables → DTCG files, component → spec JSON
 design/components/        # <Name>.figma.json + .figma.png (plugin export), <Name>.visual.json (variant → story args)
 .claude/                  # Agent skills (/setup-client, /sync-tokens, /component, /audit) + hooks
+.github/workflows/ci.yml  # CI: pnpm check + pnpm build on pushes to main and PRs
 scripts/ds/               # ds:new, ds:audit, ds:spec, ds:components
 scripts/hooks/            # Claude Code hook scripts
 scripts/setup/            # setup:client (one-time client setup, with tests)
