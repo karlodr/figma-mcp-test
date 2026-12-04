@@ -29,7 +29,12 @@ pnpm install
 - **`=` kept local edits:** the client changed a template file. Mention them. If the change is a fix every client needs, suggest the user upstreams it to the template.
 
 ## 3. Verify
+If any `scripts/tokens/` file changed, the generator changed: regenerate the CSS first, or `tokens:check` fails.
+```bash
+pnpm tokens:build && pnpm fonts:sync
+```
 ```bash
 pnpm check
 ```
+Commit the regenerated `src/styles/tokens.css` / `fonts.css` together with the update.
 New hooks or skills need a new Claude Code session to load. Review `git diff`, then commit with a message like `chore: update from template <short sha>`. Don't push unless the user asks.

@@ -4,6 +4,7 @@
     ".claude/skills",
     ".claude/settings.json",
     ".claude/launch.json",
+    ".github/workflows",
     ".storybook",
     "figma-plugin",
     "scripts",

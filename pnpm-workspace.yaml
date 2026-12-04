@@ -3,3 +3,6 @@ onlyBuiltDependencies:
   - esbuild
   - sharp
   - unrs-resolver
+
+# Refuse to run under a Node older than package.json "engines" (scripts need Node 22+).
+engineStrict: true
