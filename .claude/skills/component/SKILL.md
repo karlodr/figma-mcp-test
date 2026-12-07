@@ -37,19 +37,24 @@ Follow CLAUDE.md §5 (presentational, token utilities only, WCAG 2.1 AA, no nati
 - The post-edit hook runs `ds:audit` on every save. Fix what it reports right away.
 
 ## 5. Compare with Figma (visual)
-Needs `<Name>.figma.png` from the plugin.
+Needs `<Name>.figma.png` from the plugin, and Playwright's Chromium once per machine:
+```bash
+pnpm exec playwright install chromium
+```
 1. Create the mapping once:
    ```bash
    pnpm ds:visual <Name> --init
    ```
    Then edit `design/components/<Name>.visual.json`:
    - `story`: the story id that renders one component from args (usually `components-<name>--default`).
-   - Per Figma variant: the component's real prop names and values in `args` (`"type": "outlineRounded"` → `"variant": "outlineRounded"`), `"state": "hover" | "focus" | "active"` for state variants, `"skip"` for variants code can't reproduce from props alone.
+   - Optional `threshold`: allowed % of differing pixels (default 2; `--threshold` overrides it).
+   - Per Figma variant: the component's real prop names and values in `args` (`"type": "outlineRounded"` → `"variant": "outlineRounded"`), `"state": "hover" | "focus" | "active"` for state variants, `"skip"` for variants code can't reproduce from props alone, and `"theme": "dark"` for a variant in another token mode (sets `<html data-theme="dark">`; `--init` fills it from a `Mode`/`Theme` prop).
    - A variant that needs content or a wrapper the args can't express gets its own story; point that variant's `"story"` at it.
 2. Run the comparison:
    ```bash
    pnpm ds:visual <Name>
    ```
+   Without Storybook on :6006 it serves a static build from `.cache/visual/storybook`, rebuilt only when `src/` or `.storybook/` changed (`--rebuild` forces it).
 3. For every ✗, Read `.cache/visual/<Name>/<variant>.png` (Figma | code | diff, diff pixels in red) and fix the component. Small differences from font anti-aliasing are normal. Size differences, colors, spacing and radius are real. Re-run until every variant passes, or explain the remaining differences to the user.
 
 ## 6. Verify and report

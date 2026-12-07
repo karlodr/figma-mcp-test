@@ -10,6 +10,8 @@ Source of truth: `tokens/*.tokens.json` (DTCG). `src/styles/tokens.css` is gener
 
 ## 1. Get the export (no MCP calls)
 - If the user gave file paths (e.g. `~/Downloads/*.tokens.json`), copy them into `tokens/`, overwriting the old file of the same collection.
+- If they just say they exported, run `pnpm figma:inbox` to find the files in `~/Downloads` (handles browser duplicates like `colors.tokens (1).json`), and `pnpm figma:inbox --apply` to copy them.
+- On an existing token set, preview first: `pnpm tokens:diff <files…>` lists removed/renamed variables and the component classes that would break. Share that with the user before copying.
 - If not, tell them how to export: Figma desktop → **Plugins → Development → Design Tokens Export (DTCG)** → **Export variables** → save the files into `tokens/`. First-time install steps are in `figma-plugin/README.md`.
 - **Don't** use Figma MCP `get_variable_defs` unless the user explicitly asks. The Starter plan allows about 20 MCP calls a month.
 

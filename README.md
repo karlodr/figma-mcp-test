@@ -2,6 +2,10 @@
 
 A template for client projects: **Next.js 16 + Tailwind CSS v4**, with design tokens synced from Figma and a tested, documented component library. It ships as a **clean slate**: no design tokens and no components. Each client's tokens come from their own Figma file with `/sync-tokens`, and their components with `/component`. You drive it from an agent (Claude Code), not a wizard.
 
+## New here?
+
+Open the project in Claude Code and say **"how do I use this?"** (`/guide`) or **"let's start"** (`/start`). Claude works out where the project is (`pnpm ds:status`) and walks you through the next step, telling you whenever something has to happen in Figma.
+
 ## Start a new client project
 
 1. On GitHub, click **Use this template** → create the client's repository.
@@ -46,11 +50,15 @@ That shows what would change. Add `--apply` to write it. It only touches the fil
 | `pnpm test:scripts` | Token build, plugin contract and Figma URL tests |
 | `pnpm setup:client` | One-time client setup (see above) |
 | `pnpm template:update` | Pull template updates into a client copy (`--apply` to write) |
+| `pnpm ds:status` | Where the project is in the workflow, and the next step |
+| `pnpm ds:doctor` | Check the machine and project setup (`--fix` for the safe fixes) |
+| `pnpm figma:inbox` | Find Figma plugin exports in Downloads (`--apply` copies them in) |
+| `pnpm tokens:diff` | Preview what new token exports change or break |
 | `pnpm ds:components` | Client, and what's planned vs built |
 | `pnpm ds:new <Name>` | Scaffold a component |
 | `pnpm ds:spec <Name>` | Read a Figma component spec with token mapping |
 | `pnpm ds:audit` | Check components against the design tokens |
-| `pnpm ds:visual <Name>` | Compare each component variant with the Figma image, pixel by pixel |
+| `pnpm ds:visual <Name>` | Compare each component variant with the Figma image, pixel by pixel. Needs Chromium once: `pnpm exec playwright install chromium` |
 | `pnpm check` | Token check, typecheck, lint, audit and all tests |
 | `pnpm build` | Production build |
 
@@ -75,11 +83,17 @@ Figma variables ──(figma-plugin)──► tokens/*.tokens.json ──(pnpm t
 
 | Say / type | What happens |
 |---|---|
+| "how do I use this?" / `/guide` | Explains the workflow, marking where this project is |
+| "let's start" / "what's next?" / `/start` | Finds the current stage and does the next step |
+| "it's broken" / `/doctor` | Checks Node, pnpm, dependencies, hooks, generated CSS, Chromium; fixes what's safe |
+| "I exported from Figma" / `/figma-handoff` | Plugin install and export steps, picks files up from Downloads, previews what a change breaks |
 | `/setup-client Acme <figma-url>` | Names the project for the client, links the Figma file, guides the first token sync |
 | `/sync-tokens ~/Downloads/*.tokens.json` | Imports a Figma variables export, rebuilds `tokens.css`, reports what changed and which components are affected |
 | `/component Button` | Builds or updates `src/components/Button` from `design/components/Button.figma.json` (exported with the plugin) |
 | `/update-template` | Pulls template fixes into a client copy and helps resolve conflicts |
+| `/build-all` | Builds every planned component that has a Figma spec, one at a time |
 | `/audit` | Health check: token drift, invalid classes, a11y review, what's left to build |
+| `/handoff` | Static Storybook build plus a `HANDOFF.md` summary for the client |
 
 Hooks keep it honest: generated CSS can't be hand-edited, token edits rebuild automatically, component edits are audited, and the full check suite must pass before the agent finishes.
 

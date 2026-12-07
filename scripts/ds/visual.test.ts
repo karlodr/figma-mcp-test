@@ -3,7 +3,18 @@ import { test } from "node:test";
 
 import { PNG } from "pngjs";
 
-import { compare, crop, initMapping, matchesFilter, onWhite, type VisualSpec } from "./visual.js";
+import {
+  compare,
+  crop,
+  DEFAULT_THRESHOLD,
+  explainLaunchError,
+  initMapping,
+  isFresh,
+  matchesFilter,
+  onWhite,
+  resolveThreshold,
+  type VisualSpec,
+} from "./visual.js";
 
 function solid(width: number, height: number, rgba: [number, number, number, number]): PNG {
   const png = new PNG({ width, height });
@@ -65,4 +76,50 @@ test("compare: identical images are 0%, a different color is ~100%, size differe
   const narrower = compare(purple, solid(18, 10, [150, 41, 204, 255]));
   assert.equal(narrower.mismatch, 10, "the 2px column missing in code differs");
   assert.deepEqual([narrower.sideBySide.width, narrower.sideBySide.height], [20 * 3 + 16, 10]);
+});
+
+test("initMapping maps a Mode/Theme prop to theme, with light/default meaning no theme", () => {
+  const spec: VisualSpec = {
+    name: "Button",
+    sets: [{
+      name: "Button",
+      variants: [
+        { name: "Mode=Light, Size=Md", props: { Mode: "Light", Size: "Md" } },
+        { name: "Mode=Dark, Size=Md", props: { Mode: "Dark", Size: "Md" } },
+        { name: "Theme=High Contrast, State=Hover", props: { Theme: "High Contrast", State: "Hover" } },
+        { name: "Theme=Default", props: { Theme: "Default" } },
+      ],
+    }],
+  };
+  assert.deepEqual(initMapping(spec).variants, {
+    "Mode=Light, Size=Md": { args: { size: "md" } },
+    "Mode=Dark, Size=Md": { args: { size: "md" }, theme: "dark" },
+    "Theme=High Contrast, State=Hover": { args: {}, state: "hover", theme: "high-contrast" },
+    "Theme=Default": { args: {} },
+  });
+});
+
+test("resolveThreshold: --threshold beats the mapping, which beats the default", () => {
+  assert.equal(resolveThreshold(undefined, {}), DEFAULT_THRESHOLD);
+  assert.equal(DEFAULT_THRESHOLD, 2);
+  assert.equal(resolveThreshold(undefined, { threshold: 5 }), 5);
+  assert.equal(resolveThreshold("0.5", { threshold: 5 }), 0.5);
+  assert.equal(resolveThreshold("0", {}), 0);
+  assert.throws(() => resolveThreshold("abc", {}), /Invalid threshold/);
+  assert.throws(() => resolveThreshold("", {}), /Invalid threshold/);
+  assert.throws(() => resolveThreshold(undefined, { threshold: -1 }), /Invalid threshold/);
+});
+
+test("isFresh: reuse the static Storybook only when built after the newest source change", () => {
+  assert.equal(isFresh(undefined, 0), false, "never built");
+  assert.equal(isFresh(2000, 1000), true);
+  assert.equal(isFresh(1000, 2000), false);
+  assert.equal(isFresh(1000, 1000), false);
+});
+
+test("explainLaunchError turns a missing Chromium into the install command", () => {
+  const missing = new Error("browserType.launch: Executable doesn't exist at /x/chrome-mac/Chromium\n╔══ Looks like Playwright…");
+  assert.match(explainLaunchError(missing).message, /pnpm exec playwright install chromium/);
+  const other = new Error("something else");
+  assert.equal(explainLaunchError(other), other);
 });
