@@ -34,6 +34,10 @@ The work is driven from the agent (Claude Code), not from an interactive wizard.
 | `pnpm tokens:build` / `pnpm tokens:check` | Regenerate / verify `src/styles/tokens.css` from `tokens/` |
 | `pnpm fonts:sync [--google]` / `pnpm fonts:check` | Regenerate / verify `src/styles/fonts.css` (`@font-face` for the fonts the tokens use, from `public/fonts/`). `--google` downloads missing families first: **ask the user before running it** |
 | `pnpm setup:client --name "<Client>" [--figma <url>] [--dry-run]` | One-time setup of a fresh copy for a client (name, Figma file) |
+| `pnpm ds:status [--json\|--markdown]` | Workflow stage (setup → tokens → register → fonts → plan → build → fix → visual → done) and the one next step. `--markdown`: component inventory |
+| `pnpm ds:doctor [--fix]` | Machine and project setup checks (Node, pnpm, deps, hooks, generated CSS, Chromium, .env.local, template link). `--fix` applies the safe fixes |
+| `pnpm figma:inbox [--apply] [--dir <folder>]` | Plugin exports waiting in ~/Downloads and where they go. `--apply` copies them into `tokens/` and `design/components/` |
+| `pnpm tokens:diff [<files…>]` | What new token exports would change (or the current tokens vs git HEAD): variables, utilities, unregistered collections, component classes that break |
 | `pnpm ds:components` | Client, planned (design-system.components) vs built components |
 | `pnpm template:update [--apply]` | Pull template tooling updates into a client copy (three-way merge of the paths in `scripts/template/managed.json`). Dry run without `--apply` |
 | `pnpm ds:new <Name> --element <tag>` | Scaffold a component folder (4 files + barrel export) |
@@ -62,12 +66,12 @@ figma-plugin/             # Private Figma plugin: variables → DTCG files, comp
 design/components/        # <Name>.figma.json + .figma.png (plugin export), <Name>.visual.json (variant → story args)
 .claude/                  # Agent skills (/setup-client, /sync-tokens, /component, /audit) + hooks
 .github/workflows/ci.yml  # CI: pnpm check + pnpm build on pushes to main and PRs
-scripts/ds/               # ds:new, ds:audit, ds:spec, ds:components
+scripts/ds/               # ds:new, ds:audit, ds:spec, ds:components, ds:status, ds:doctor, ds:visual
 scripts/hooks/            # Claude Code hook scripts
 scripts/setup/            # setup:client (one-time client setup, with tests)
 scripts/template/         # template:update + managed.json (files the template owns)
-scripts/tokens/           # Style Dictionary build + Tailwind v4 format (with tests)
-scripts/figma/            # Figma URL parser + design-system.components reader (with tests)
+scripts/tokens/           # Style Dictionary build, Tailwind v4 format, fonts, tokens:diff (with tests)
+scripts/figma/            # Figma URL parser, design-system.components reader, figma:inbox (with tests)
 ```
 `src/components/DesignTokens/` is a Storybook-only showcase of every token. It is not exported from the barrel.
 
@@ -94,7 +98,11 @@ scripts/figma/            # Figma URL parser + design-system.components reader (
 - Secrets live in `.env.local` (git-ignored). `.env.example` lists the keys.
 
 ## 8. Agent workflow
-- **Skills:** `/setup-client` (new client copy → name, Figma file, first sync), `/update-template` (pull template fixes into a client copy), `/sync-tokens` (Figma export → tokens → impact review), `/component <Name>` (spec → code), `/audit` (health check and what's left to build). They live in `.claude/skills/`.
+- **Skills** (`.claude/skills/`):
+  - Getting around: `/start` (find the stage with `ds:status`, do the next step), `/guide` (explain the project and workflow), `/doctor` (diagnose and fix setup problems)
+  - Workflow: `/setup-client` (new client copy → name, Figma file), `/figma-handoff` (plugin install, exports, pick-up from Downloads, change preview), `/sync-tokens` (Figma export → tokens → impact review), `/component <Name>` (spec → code), `/build-all` (every remaining component), `/audit` (health check and what's left to build), `/handoff` (demo Storybook + HANDOFF.md)
+  - Maintenance: `/update-template` (pull template fixes into a client copy)
+- **Plain-language requests map to skills.** "How do I use this?" / "what can you do?" → `/guide`. "Let's start" / "what's next?" / "continue" → `/start`. "Where are we?" → `pnpm ds:status`. "I exported from Figma" → `/figma-handoff`. "It's broken" / a failing hook → `/doctor`. When unsure what the user wants next, run `pnpm ds:status` and offer its next step.
 - **Hooks** (`.claude/settings.json`):
   - Editing `src/styles/tokens.css` or `src/styles/fonts.css` by hand is blocked.
   - Editing `tokens/*.json` rebuilds `tokens.css` and `fonts.css`.

@@ -43,4 +43,4 @@ Then say what changed, and list what's next:
 - the token sync
 - filling `design-system.components`
 - `/component <Name>` for each entry
-- `pnpm ds:components` to track progress
+- `pnpm ds:status` (or "what's next" → `/start`) to track progress
