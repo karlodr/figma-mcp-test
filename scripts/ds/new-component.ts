@@ -1,8 +1,8 @@
 /**
  * pnpm ds:new <Name> [--element button|a|span|div|…]
  *
- * Creates src/components/<Name>/ with the four required files (component, stories,
- * tests, index) and adds the export to src/components/index.ts. The skeleton
+ * Creates src/components/<Name>/ with the required files (component, stories,
+ * tests, usage docs, index) and adds the export to src/components/index.ts. The skeleton
  * passes typecheck, tests and ds:audit, so the agent only fills in the design.
  */
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
@@ -117,6 +117,41 @@ describe("${name}", () => {
 });
 `;
 
+  // Usage docs. Attached to the stories with <Meta of>, so they replace the autodocs page.
+  // /component fills the sections from the Figma description (ds:spec shows it).
+  const docs = `import { Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+
+import * as Stories from "./${name}.stories";
+
+<Meta of={Stories} />
+
+# ${name}
+
+One or two sentences: what ${name} is for.
+
+<Canvas of={Stories.Default} />
+
+<Controls />
+
+## When to use
+
+- …
+
+## When not to use
+
+- …
+
+## Do and don't
+
+| Do | Don't |
+|---|---|
+| … | … |
+
+## Accessibility
+
+- Keyboard and screen reader behaviour.
+`;
+
   const index = `export {
   ${name},
   ${camel}Variants,
@@ -129,6 +164,7 @@ describe("${name}", () => {
     { path: `${dir}/${name}.component.tsx`, content: component },
     { path: `${dir}/${name}.stories.tsx`, content: stories },
     { path: `${dir}/${name}.test.tsx`, content: test },
+    { path: `${dir}/${name}.mdx`, content: docs },
     { path: `${dir}/index.ts`, content: index },
   ];
 }

@@ -39,14 +39,40 @@ export type Finding = {
 type ClassUse = { value: string; line: number };
 
 type DesignSystem = Awaited<ReturnType<typeof __unstable__loadDesignSystem>>;
-export type TokenSystem = { ds: DesignSystem; colors: Set<string> };
+export type TokenSystem = {
+  ds: DesignSystem;
+  colors: Set<string>;
+  /** Deprecated CSS variable → the one to use (from tokens.config.json "deprecated"). */
+  deprecated?: Map<string, string>;
+};
+
+/** `--old: var(--new); /* deprecated: use --new *\/` lines in tokens.css. */
+export function deprecatedVars(tokensCss: string): Map<string, string> {
+  return new Map(
+    [...tokensCss.matchAll(/^\s*(--[\w-]+):[^;]*;\s*\/\*\s*deprecated: use (--[\w-]+)\s*\*\//gm)].map((m) => [m[1] ?? "", m[2] ?? ""]),
+  );
+}
+
+/** "bg-background-brand-primary" with --background-brand-primary → --background-brand-default: "bg-background-brand-default". */
+export function replacementClass(candidate: string, oldVar: string, newVar: string): string | undefined {
+  const a = oldVar.slice(2).split("-");
+  const b = newVar.slice(2).split("-");
+  let common = 0;
+  while (common < a.length && common < b.length && a[common] === b[common]) common++;
+  // Shortest tail of the old name that appears in the class, swapped for the same tail of the new name.
+  for (let start = Math.min(common, a.length - 1); start >= 0; start--) {
+    const oldTail = a.slice(start).join("-");
+    if (candidate.endsWith(oldTail)) return candidate.slice(0, -oldTail.length) + b.slice(start).join("-");
+  }
+  return undefined;
+}
 
 let designSystemPromise: Promise<TokenSystem> | null = null;
 
 /** Tailwind loaded with a given tokens.css instead of the app's (tests use fixture tokens). */
 export async function designSystemFromTokens(tokensCss: string): Promise<TokenSystem> {
   const ds = await __unstable__loadDesignSystem(`@import "tailwindcss";\n${tokensCss}`, { base: ROOT });
-  return { ds, colors: tokenColors(tokensCss) };
+  return { ds, colors: tokenColors(tokensCss), deprecated: deprecatedVars(tokensCss) };
 }
 
 function tokenColors(tokensCss: string): Set<string> {
@@ -60,7 +86,7 @@ export function loadDesignSystem() {
     const css = await readFile(join(appDir, "globals.css"), "utf8");
     const ds = await __unstable__loadDesignSystem(css, { base: appDir });
     const tokens = await readFile(join(ROOT, "src/styles/tokens.css"), "utf8");
-    return { ds, colors: tokenColors(tokens) };
+    return { ds, colors: tokenColors(tokens), deprecated: deprecatedVars(tokens) };
   })();
   return designSystemPromise;
 }
@@ -173,7 +199,7 @@ export async function auditClasses(
   code: string,
   system?: TokenSystem,
 ): Promise<Finding[]> {
-  const { ds, colors } = system ?? (await loadDesignSystem());
+  const { ds, colors, deprecated } = system ?? (await loadDesignSystem());
   const findings: Finding[] = [];
   const uses = extractClassUses(code, file);
   const seen = new Map<string, number>();
@@ -208,6 +234,11 @@ export async function auditClasses(
     }
     // Arbitrary values in the utility itself (w-[13px]); variants like
     // data-[state=open]: are fine, they are how Radix states are styled.
+    for (const [oldVar, newVar] of deprecated ?? []) {
+      if (!(css[index] ?? "").includes(`var(${oldVar})`) && !(css[index] ?? "").includes(`var(${oldVar}-`)) continue;
+      const replacement = replacementClass(candidate, oldVar, newVar);
+      add("warning", "deprecated-token", `"${candidate}" uses deprecated ${oldVar}. ${replacement ? `Use "${replacement}".` : `Use the utility for ${newVar}.`}`);
+    }
     if (utility.includes("[")) {
       add("warning", "arbitrary-value", `"${candidate}" uses an arbitrary value. Prefer a token if one exists.`);
     }
@@ -269,6 +300,13 @@ export async function auditComponent(dir: string): Promise<Finding[]> {
         message: `${name} is not exported from src/components/index.ts.`,
       });
     }
+  }
+
+  if (!docsOnly && !(await exists(join(dir, `${name}.mdx`)))) {
+    findings.push({
+      component: name, file: rel(join(dir, `${name}.mdx`)), severity: "warning", rule: "usage-docs",
+      message: `No usage docs. Add ${name}.mdx (when to use, do and don't, accessibility) from the Figma description.`,
+    });
   }
 
   const testFile = join(dir, `${name}.test.tsx`);

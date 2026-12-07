@@ -5,20 +5,22 @@
  *
  * Read-only and fast: it never runs the full check suite or a build.
  * Stages, in order (the first one that isn't done is the current one):
- *   setup → tokens → register → fonts → plan → build → fix → visual → done
+ *   setup → tokens → register → fonts → plan → build → update → fix → visual → done
  */
 import { access, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { fontNeeds, fontReports, fontSlug } from "../tokens/fonts.js";
 import { loadConfig, loadTokens } from "../tokens/build.js";
+import { currentFingerprint, readBuilt, specState, type SpecState } from "./built.js";
 import { clientInfo, componentStatus, type ComponentStatus } from "./components.js";
+import { readDecisions } from "./decisions.js";
 
 const ROOT = join(import.meta.dirname, "../..");
 
-export type Stage = "setup" | "tokens" | "register" | "fonts" | "plan" | "build" | "fix" | "visual" | "done";
+export type Stage = "setup" | "tokens" | "register" | "fonts" | "plan" | "build" | "update" | "fix" | "visual" | "done";
 
-export const STAGES: Stage[] = ["setup", "tokens", "register", "fonts", "plan", "build", "fix", "visual", "done"];
+export const STAGES: Stage[] = ["setup", "tokens", "register", "fonts", "plan", "build", "update", "fix", "visual", "done"];
 
 export type VisualState = "none" | "unmapped" | "pass" | "fail";
 
@@ -27,6 +29,8 @@ export type ComponentFacts = ComponentStatus & {
   png: boolean;
   /** Result of the last pnpm ds:visual run (.cache/visual/<Name>/report.json). */
   visual: VisualState;
+  /** Built component vs its Figma spec export (design/built.json). "none" when not built or no spec. */
+  specState: SpecState | "none";
 };
 
 export type FontFacts = { family: string; files: boolean; missingWeights: string[] };
@@ -44,6 +48,10 @@ export type ProjectFacts = {
   manifest: boolean;
   manifestErrors: string[];
   components: ComponentFacts[];
+  /** Unanswered questions in design/decisions.md. */
+  openQuestions: string[];
+  /** Old token paths kept as aliases (tokens.config.json "deprecated"). */
+  deprecated: string[];
 };
 
 /** Who acts next: the agent runs a command or skill, or the user does something (usually in Figma). */
@@ -85,6 +93,10 @@ export function decide(facts: ProjectFacts): Status {
     notes.push("The template version isn't recorded yet. Run `pnpm template:update --apply` once, then commit (lets /update-template merge precisely).");
   }
   if (facts.client && !facts.figmaFile) notes.push("No Figma file is set. Re-run /setup-client with the Figma file URL.");
+  if (facts.deprecated.length) notes.push(`${facts.deprecated.length} deprecated token alias(es) in tokens.config.json. Once pnpm ds:audit shows no deprecated-token warnings, remove them.`);
+  if (facts.openQuestions.length) notes.push(`${facts.openQuestions.length} open design question(s) in design/decisions.md: ${list(facts.openQuestions, 3)}.`);
+  const unrecorded = built.filter((c) => c.specState === "unrecorded").map((c) => c.name);
+  if (unrecorded.length) notes.push(`Not recorded as matching their Figma spec: ${list(unrecorded)}. Once they're checked, run \`pnpm ds:built ${unrecorded.join(" ")}\` so later Figma changes are noticed.`);
   const unplanned = built.filter((c) => !c.inManifest).map((c) => c.name);
   if (unplanned.length) notes.push(`Built but not in design-system.components: ${list(unplanned)}.`);
 
@@ -179,6 +191,16 @@ export function decide(facts: ProjectFacts): Status {
     });
   }
 
+  const changed = built.filter((c) => c.specState === "changed");
+  if (changed.length) {
+    return result({
+      stage: "update",
+      title: changed.length === 1 ? `Update ${changed[0]!.name} to the new Figma design` : `Update ${changed.length} components to the new Figma design`,
+      why: `The Figma spec export of ${list(changed.map((c) => c.name))} changed since ${changed.length === 1 ? "it was" : "they were"} built. git diff design/components/${changed[0]!.name}.figma.json shows what changed.`,
+      run: `/component ${changed[0]!.name} (update)`,
+    });
+  }
+
   const broken = built.filter((c) => c.auditErrors > 0);
   if (broken.length) {
     return result({
@@ -255,6 +277,7 @@ export async function gatherFacts(): Promise<ProjectFacts> {
   let manifest = false;
   let manifestErrors: string[] = [];
   const status = await componentStatus();
+  const record = await readBuilt();
   manifest = status.manifest;
   manifestErrors = status.errors;
   components = await Promise.all(
@@ -262,6 +285,11 @@ export async function gatherFacts(): Promise<ProjectFacts> {
       ...c,
       png: await exists(join(ROOT, "design/components", `${c.name}.figma.png`)),
       visual: c.built ? await visualState(c.name) : "none",
+      specState: await (async () => {
+        if (!c.built || !c.spec) return "none" as const;
+        const fingerprint = await currentFingerprint(c.name);
+        return fingerprint ? specState(record, c.name, fingerprint) : ("none" as const);
+      })(),
     })),
   );
 
@@ -276,6 +304,8 @@ export async function gatherFacts(): Promise<ProjectFacts> {
     manifest,
     manifestErrors,
     components,
+    deprecated: Object.keys(config.deprecated ?? {}),
+    openQuestions: (await readDecisions()).filter((d) => d.open).map((d) => `${d.scope}: ${d.topic}`),
   };
 }
 

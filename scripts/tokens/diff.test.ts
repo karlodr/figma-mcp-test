@@ -74,3 +74,13 @@ test("breakages finds component classes that only the old tokens support", async
   assert.deepEqual(broken.map((b) => b.className), ["bg-background-brand-default"]);
   assert.deepEqual(await breakages(before, before, components), []);
 });
+
+test("suggestRenames pairs a removed variable with the one new variable holding its value", async () => {
+  const { suggestRenames } = await import("./diff.js");
+  const before = ":root {\n  --brand-old: #111;\n  --keep: 1px;\n  --gone: #999;\n}\n";
+  const after = ":root {\n  --brand-new: #111;\n  --keep: 1px;\n  --a: #555;\n  --b: #555;\n}\n";
+  assert.deepEqual(suggestRenames(before, after), [{ from: "--brand-old", to: "--brand-new" }]);
+  // once deprecated, the old name is still there (as an alias), so it's neither removed nor a rename
+  const deprecated = after.replace("}\n", "  --brand-old: var(--brand-new); /* deprecated: use --brand-new */\n}\n");
+  assert.deepEqual(diffCss(before, deprecated).removed, ["--gone"]);
+});

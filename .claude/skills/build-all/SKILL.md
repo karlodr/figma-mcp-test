@@ -21,7 +21,8 @@ If more than about five are ready, confirm before starting: each one takes a whi
 ## 2. Build each, one at a time
 For each ready component, follow `/component <Name>` completely, including the visual check and `pnpm check`. Don't start the next one until the current one passes `pnpm ds:audit <Name>` and its tests.
 
-- If one gets stuck (a design question, a missing token, a Figma value that needs a decision), note it, leave it unfinished, and move on. Don't make up design decisions to keep going.
+- If one gets stuck (a design question, a missing token, a Figma value that needs a decision), add it to `design/decisions.md` with `**Status:** open`, leave the component unfinished, and move on. Don't make up design decisions to keep going.
+- Read `design/decisions.md` before starting: answers given for one component (e.g. how hover colors without tokens are handled) usually apply to the next.
 - Reuse components already built (e.g. a Dialog uses Button) instead of restyling.
 - Keep the APIs consistent across components (`variant`, `size`, `iconLeft`…).
 
@@ -30,4 +31,4 @@ A table: component, result (built / stuck / blocked), the visual check result, o
 ```bash
 pnpm ds:status
 ```
-and offer the next step it gives. Don't commit unless the user asks.
+and offer the next step it gives. If there are open questions or hard-coded Figma values, offer `pnpm ds:figma-report` for the designer. Don't commit unless the user asks.

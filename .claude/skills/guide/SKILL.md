@@ -23,7 +23,7 @@ Use it to make the explanation concrete ("you're at step 2: tokens") instead of 
 3. **Fonts:** download Google Fonts or add licensed files (`pnpm fonts:sync`).
 4. **Plan** the components: a name plus a Figma link each, in `design-system.components`.
 5. **Build:** export each component from Figma, then `/component <Name>` (or `/build-all`).
-6. **Check:** `/audit` for health, `pnpm ds:visual <Name>` to compare with Figma pixel by pixel.
+6. **Check:** `/audit` for health, `pnpm ds:visual <Name>` to compare with Figma pixel by pixel. When the designer changes a built component, `pnpm ds:status` notices and suggests the update.
 7. **Hand off:** `/handoff` builds a demo Storybook and a summary.
 
 **What the user does vs what Claude does.** The user works in Figma (plugin exports, copying links) and makes decisions (client name, fonts, API trade-offs). Claude runs everything else and says when it needs them.
@@ -37,6 +37,8 @@ Use it to make the explanation concrete ("you're at step 2: tokens") instead of 
 | "what would this Figma change break?" | `pnpm tokens:diff`: preview before syncing |
 | "build Button" / "build everything" | `/component Button` / `/build-all` |
 | "check everything" | `/audit` |
+| "what should the designer fix?" | `pnpm ds:figma-report`: hard-coded values, missing exports, open questions |
+| "what did we decide about X?" | `design/decisions.md`: every design decision, so nothing is asked twice |
 | "something's broken" | `/doctor` |
 | "get the latest template fixes" | `/update-template` |
 | "prepare a demo for the client" | `/handoff` |

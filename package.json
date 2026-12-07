@@ -39,6 +39,8 @@
     "ds:components": "tsx scripts/ds/components.ts",
     "ds:status": "tsx scripts/ds/status.ts",
     "ds:doctor": "tsx scripts/ds/doctor.ts",
+    "ds:built": "tsx scripts/ds/built.ts",
+    "ds:figma-report": "tsx scripts/ds/figma-report.ts",
     "figma:inbox": "tsx scripts/figma/inbox.ts",
     "setup:client": "tsx scripts/setup/client.ts",
     "template:update": "tsx scripts/template/update.ts",

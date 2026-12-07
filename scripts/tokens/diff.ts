@@ -46,7 +46,7 @@ export function cssDeclarations(css: string): { vars: Map<string, string>; utili
       stack.pop();
       continue;
     }
-    const decl = line.match(/^\s*(--[\w-]+)\s*:\s*(.+?);\s*$/);
+    const decl = line.match(/^\s*(--[\w-]+)\s*:\s*(.+?);\s*(?:\/\*.*\*\/\s*)?$/);
     if (decl && !stack.some((s) => s.startsWith("@utility"))) {
       const context = stack.filter((s) => s !== ":root" && s !== "@layer base").join(" ");
       vars.set(`${context ? `${context} ` : ""}${decl[1]}`, decl[2] ?? "");
@@ -67,6 +67,21 @@ export function diffCss(before: string, after: string): CssDiff {
   for (const u of b.utilities) if (!a.utilities.has(u)) diff.utilitiesAdded.push(u);
   for (const u of a.utilities) if (!b.utilities.has(u)) diff.utilitiesRemoved.push(u);
   return diff;
+}
+
+/** Removed :root variables whose exact value reappears under one new name: probably renamed in Figma. */
+export function suggestRenames(before: string, after: string): { from: string; to: string }[] {
+  const a = cssDeclarations(before).vars;
+  const b = cssDeclarations(after).vars;
+  const root = (name: string) => !name.includes(" ");
+  const added = [...b].filter(([name]) => root(name) && !a.has(name));
+  const renames: { from: string; to: string }[] = [];
+  for (const [name, value] of a) {
+    if (!root(name) || b.has(name)) continue;
+    const matches = added.filter(([, v]) => v === value);
+    if (matches.length === 1) renames.push({ from: name, to: matches[0]![0] });
+  }
+  return renames;
 }
 
 export type Breakage = { component: string; file: string; line?: number; className: string };
@@ -159,9 +174,10 @@ async function main() {
 
   const diff = diffCss(before, after);
   const broken = await breakages(before, after);
+  const renames = suggestRenames(before, after);
 
   if (args.includes("--json")) {
-    console.log(JSON.stringify({ label, unregistered, replaced, ...diff, breakages: broken }, null, 2));
+    console.log(JSON.stringify({ label, unregistered, replaced, ...diff, renames, breakages: broken }, null, 2));
     return;
   }
   const firstSync = cssDeclarations(before).vars.size === 0;
@@ -182,6 +198,13 @@ async function main() {
       ...listLines("Removed (anything using these breaks)", [...diff.removed, ...diff.utilitiesRemoved.map((u) => `@utility ${u}`)]),
       ...listLines("Changed values", diff.changed.map((c) => `${c.name}: ${c.from} → ${c.to}`)),
       ...listLines("Added", [...diff.added, ...diff.utilitiesAdded.map((u) => `@utility ${u}`)], 10),
+    );
+  }
+  if (renames.length) {
+    lines.push(
+      "",
+      ...listLines("Probably renamed (same value, new name)", renames.map((r) => `${r.from} → ${r.to}`)),
+      'To keep the old classes working one more sync, add them to "deprecated" in tokens/tokens.config.json (old token path → new token path).',
     );
   }
   lines.push("");

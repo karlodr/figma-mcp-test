@@ -59,9 +59,14 @@ export type ComponentSpec = {
     name: string;
     id: string;
     properties: Record<string, { type: string; default?: unknown; values?: string[] }>;
+    /** The designer's component description (Markdown when Figma has it), for the usage docs. */
+    description?: string;
+    /** Documentation links set on the component in Figma. */
+    links?: string[];
     variants: {
       name: string;
       id: string;
+      description?: string;
       props: Record<string, string>;
       tree: SpecNode;
       /** Position on the exported PNG, in Figma px. */
@@ -204,7 +209,10 @@ export function renderSpec(spec: ComponentSpec, r: TokenResolver, variantFilter?
   for (const warning of spec.warnings ?? []) lines.push(`! ${warning}`);
 
   for (const set of spec.sets) {
-    lines.push("", `Set: ${set.name}`, "Properties:");
+    lines.push("", `Set: ${set.name}`);
+    if (set.description) lines.push("Description:", ...set.description.split("\n").map((l) => `  ${l}`));
+    if (set.links?.length) lines.push(`Docs: ${set.links.join(", ")}`);
+    lines.push("Properties:");
     for (const [name, def] of Object.entries(set.properties)) {
       const values = def.values ? `  ${def.values.join(" | ")}` : "";
       lines.push(`  ${name}: ${def.type}${values}  (default ${JSON.stringify(def.default)})`);
@@ -213,7 +221,7 @@ export function renderSpec(spec: ComponentSpec, r: TokenResolver, variantFilter?
     const variants = set.variants.filter((v) => filters.every((f) => v.name.split(", ").includes(f)));
     lines.push("", `Variants: ${variants.length} of ${set.variants.length}${filters.length ? ` matching ${filters.join(", ")}` : ""}`);
     for (const variant of variants) {
-      lines.push("", `Variant: ${variant.name}`, ...renderNode(variant.tree, r));
+      lines.push("", `Variant: ${variant.name}`, ...(variant.description ? [`  "${variant.description}"`] : []), ...renderNode(variant.tree, r));
     }
   }
   return lines.join("\n");

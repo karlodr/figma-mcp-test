@@ -9,6 +9,7 @@ argument-hint: "[path to exported *.tokens.json files]"
 Source of truth: `tokens/*.tokens.json` (DTCG). `src/styles/tokens.css` is generated; never edit it by hand (a hook blocks it).
 
 ## 1. Get the export (no MCP calls)
+- Read `design/decisions.md` for earlier token decisions (main font, which breakpoint is "desktop", known Figma quirks) so they aren't asked again.
 - If the user gave file paths (e.g. `~/Downloads/*.tokens.json`), copy them into `tokens/`, overwriting the old file of the same collection.
 - If they just say they exported, run `pnpm figma:inbox` to find the files in `~/Downloads` (handles browser duplicates like `colors.tokens (1).json`), and `pnpm figma:inbox --apply` to copy them.
 - On an existing token set, preview first: `pnpm tokens:diff <files…>` lists removed/renamed variables and the component classes that would break. Share that with the user before copying.
@@ -43,7 +44,9 @@ Then review the impact before anything else:
 1. `git diff --stat src/styles/tokens.css` and skim `git diff src/styles/tokens.css` for removed or renamed variables.
 2. For each removed CSS variable or utility, run `grep -rn "<utility-or-var>" src/` to find usages and list them for the user.
 3. Repoint references in hand-written token files (e.g. a shadcn bridge) that no longer resolve. The build names the broken reference.
-4. Run `pnpm ds:audit`. Unknown-class errors show components that use removed tokens. Fix them by switching to the new token name, and only after telling the user.
+4. Run `pnpm ds:audit`. Unknown-class errors show components that use removed tokens.
+5. **Renamed tokens:** `pnpm tokens:diff` lists *Probably renamed* pairs (same value, new name). Don't break components on the same day: add each rename to `"deprecated"` in `tokens/tokens.config.json` (old token path → new token path, e.g. `"semantic.background.brand.primary": "semantic.background.brand.default"`) and rebuild. The old CSS variable and classes keep working, and `ds:audit` warns about each use with the new class name. Switch the components over (tell the user), then remove the entries at the next sync once `ds:audit` shows no `deprecated-token` warnings. A token removed for good (no new name) can't be deprecated: fix its uses now.
+6. Record the decisions taken (font choice, renames, anything odd in the data) in `design/decisions.md`.
 
 ## 4. Verify
 ```bash
