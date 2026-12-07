@@ -12,6 +12,7 @@ const component = (name: string, extra: Partial<ComponentFacts> = {}): Component
   inManifest: true,
   png: false,
   visual: "none",
+  specState: "none",
   ...extra,
 });
 
@@ -26,7 +27,9 @@ const done = (extra: Partial<ProjectFacts> = {}): ProjectFacts => ({
   fonts: [{ family: "Inter", files: true, missingWeights: [] }],
   manifest: true,
   manifestErrors: [],
-  components: [component("Button", { built: true, spec: true, png: true, visual: "pass" })],
+  components: [component("Button", { built: true, spec: true, png: true, visual: "pass", specState: "current" })],
+  openQuestions: [],
+  deprecated: [],
   ...extra,
 });
 
@@ -39,6 +42,7 @@ test("walks the stages in order, one blocker at a time", () => {
   assert.equal(decide(done({ components: [] })).stage, "plan");
   assert.equal(decide(done({ manifestErrors: ["Line 3: figma_node_url is required"] })).stage, "plan");
   assert.equal(decide(done({ components: [component("Button", { spec: true })] })).stage, "build");
+  assert.equal(decide(done({ components: [component("Button", { built: true, spec: true, specState: "changed" })] })).stage, "update");
   assert.equal(decide(done({ components: [component("Button", { built: true, auditErrors: 2 })] })).stage, "fix");
   assert.equal(decide(done({ components: [component("Button", { built: true, png: true, visual: "fail" })] })).stage, "visual");
   assert.equal(decide(done()).stage, "done");
@@ -82,6 +86,8 @@ test("notes and progress", () => {
   const status = decide(
     done({
       templateCommit: null,
+      openQuestions: ["Button: Hover color"],
+      deprecated: ["semantic.background.brand.primary"],
       components: [
         component("Button", { built: true, spec: true, png: true, visual: "pass" }),
         component("Checkbox", { spec: true }),
@@ -92,10 +98,22 @@ test("notes and progress", () => {
   assert.deepEqual(status.progress, { planned: 2, built: 1, specs: 2, visualPass: 1 });
   assert.ok(status.notes.some((n) => n.includes("template:update --apply")));
   assert.ok(status.notes.some((n) => n.includes("Extra")));
+  assert.ok(status.notes.some((n) => n.includes("1 deprecated token alias(es)")));
+  assert.ok(status.notes.some((n) => n.includes("1 open design question(s)") && n.includes("Button: Hover color")));
 });
 
 test("inventory markdown lists every component", () => {
   const md = inventoryMarkdown(done({ components: [component("Button", { built: true, spec: true, png: true, visual: "pass" }), component("Chip")] }));
   assert.match(md, /\| Button \| built \| yes \| matches \|/);
   assert.match(md, /\| Chip \| to do \| no \| - \|/);
+});
+
+test("update: a Figma spec that changed since the build asks for an update; unrecorded ones get a note", () => {
+  const changed = decide(done({ components: [component("Button", { built: true, spec: true, png: true, visual: "pass", specState: "changed" })] }));
+  assert.equal(changed.next.run, "/component Button (update)");
+  assert.match(changed.next.why, /git diff design\/components/);
+
+  const unrecorded = decide(done({ components: [component("Button", { built: true, spec: true, png: true, visual: "pass", specState: "unrecorded" })] }));
+  assert.equal(unrecorded.stage, "done");
+  assert.ok(unrecorded.notes.some((n) => n.includes("pnpm ds:built Button")));
 });

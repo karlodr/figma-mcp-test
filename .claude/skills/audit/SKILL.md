@@ -19,7 +19,9 @@ pnpm ds:audit $ARGUMENTS
 pnpm check
 ```
 - `ds:components` shows which components are planned in `design-system.components`, which are built, and which have a Figma spec.
-- `ds:audit` reports: unknown classes, raw hex, default Tailwind palette, arbitrary values, inline styles, shadowed native attributes, missing files and barrel exports, and test files without an axe check.
+- `ds:audit` reports: unknown classes, raw hex, default Tailwind palette, arbitrary values, inline styles, shadowed native attributes, missing files and barrel exports, test files without an axe check, components without usage docs (`<Name>.mdx`), and classes using deprecated tokens (with the new class to use).
+- `pnpm ds:built --check` lists built components whose Figma spec changed since they were built.
+- `pnpm ds:figma-report` lists what the designer should fix in Figma.
 
 ## 2. Manual review (per component, or the ones named in the arguments)
 Read `<Name>.component.tsx`, `.stories.tsx` and `.test.tsx` and check:

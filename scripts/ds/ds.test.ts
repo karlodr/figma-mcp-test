@@ -47,14 +47,18 @@ test("auditClasses flags unknown classes, raw colors, default palette and arbitr
 
 // --- ds:new ------------------------------------------------------------------
 
-test("scaffoldFiles creates the four files and a native-safe button", async () => {
+test("scaffoldFiles creates the component files, usage docs and a native-safe button", async () => {
   const files = scaffoldFiles("IconButton", "button");
   assert.deepEqual(files.map((f) => f.path), [
     "src/components/IconButton/IconButton.component.tsx",
     "src/components/IconButton/IconButton.stories.tsx",
     "src/components/IconButton/IconButton.test.tsx",
+    "src/components/IconButton/IconButton.mdx",
     "src/components/IconButton/index.ts",
   ]);
+  const docs = files[3]!.content;
+  assert.match(docs, /<Meta of=\{Stories\} \/>/);
+  assert.match(docs, /## Do and don't/);
   const component = files[0]!.content;
   assert.match(component, /type = "button"/);
   assert.match(component, /ButtonHTMLAttributes<HTMLButtonElement>/);
@@ -113,6 +117,8 @@ function mockFigma() {
   });
   const set = {
     type: "COMPONENT_SET", id: "1:2", name: "Button",
+    description: "Use for the main action.", descriptionMarkdown: "Use for the **main** action.\n\nDon't use for links.",
+    documentationLinks: [{ uri: "https://example.com/button" }],
     componentPropertyDefinitions: {
       Type: { type: "VARIANT", defaultValue: "Brand", variantOptions: ["Brand"] },
       Size: { type: "VARIANT", defaultValue: "Lg", variantOptions: ["Md", "Lg"] },
@@ -167,9 +173,12 @@ test("plugin component export resolves to token utilities in ds:spec", async () 
   assert.equal(image.name, "Button.figma.png");
   assert.deepEqual(Object.values(image.bytes), [137, 2]);
   assert.deepEqual(Object.keys(spec.sets[0]!.properties), ["Type", "Size", "Icon Right"]);
+  assert.equal(spec.sets[0]!.description, "Use for the **main** action.\n\nDon't use for links.");
+  assert.deepEqual(spec.sets[0]!.links, ["https://example.com/button"]);
 
   const summary = renderSpec(spec, new TokenResolver(await fixtureConfig(), await fixtureTokensCss()), "Size=Lg");
   assert.match(summary, /Variants: 1 of 2 matching Size=Lg/);
+  assert.match(summary, /Description:\n {2}Use for the \*\*main\*\* action\./);
   assert.match(summary, /background: #9629CC \{semantic\.background\.brand\.default\} → bg-background-brand-default/);
   assert.match(summary, /gap: 8px \{layout\.spacing\.8\} → gap-8/);
   assert.match(summary, /padding-x: 16px \{layout\.spacing\.16\} → px-16/);
@@ -178,4 +187,20 @@ test("plugin component export resolves to token utilities in ds:spec", async () 
   assert.match(summary, /color: #FFFFFF \{semantic\.content\.default\.default\} → text-content-default-default/);
   assert.match(summary, /type: → text-label-l {2}style "Label\/L"/);
   assert.match(summary, /\[INSTANCE\] Icon Right {2}\(hidden\) {2}→ Icon \/ Arrow/);
+});
+
+test("auditClasses warns about deprecated tokens and suggests the new class", async () => {
+  const { deprecatedVars, designSystemFromTokens, replacementClass } = await import("./audit.js");
+  const base = await fixtureTokensCss();
+  const css = base.replace(
+    /^}$/m,
+    "  --background-brand-primary: var(--background-brand-default); /* deprecated: use --background-brand-default */\n}",
+  ).replace("@theme inline {", "@theme inline {\n  --color-background-brand-primary: var(--background-brand-primary);");
+  assert.deepEqual([...deprecatedVars(css)], [["--background-brand-primary", "--background-brand-default"]]);
+  assert.equal(replacementClass("hover:bg-background-brand-primary", "--background-brand-primary", "--background-brand-default"), "hover:bg-background-brand-default");
+
+  const findings = await auditClasses("X", "x.tsx", 'export const X = () => <div className="bg-background-brand-primary p-4" />;', await designSystemFromTokens(css));
+  assert.deepEqual(findings.map((f) => [f.rule, f.message]), [
+    ["deprecated-token", '"bg-background-brand-primary" uses deprecated --background-brand-primary. Use "bg-background-brand-default".'],
+  ]);
 });

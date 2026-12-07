@@ -53,5 +53,11 @@ After a sync, `pnpm tokens:diff` with no files compares against the last commit.
 
 Then continue with `/sync-tokens` (it copies, registers collections, rebuilds and reviews).
 
+## Report for the designer
+```bash
+pnpm ds:figma-report
+```
+Lists what to fix in the Figma file: colors, spacing, radius and stroke widths not bound to variables, text without a text style, export warnings, planned components not exported yet, and open questions from `design/decisions.md`. Save it with `--out design/figma-report.md` to share it. Suggest it after exporting several components, or whenever `ds:spec` shows many `(no token)` values.
+
 ## Report
 Say what was picked up, what changed, what breaks (if anything), and the next step (`/sync-tokens` or `/component <Name>`).

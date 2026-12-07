@@ -24,6 +24,8 @@ export type FlatToken = {
   original: TokenValue;
   /** Non-default Figma modes: mode slug → value or `{reference}`. */
   modes?: Record<string, TokenValue>;
+  /** Set on deprecated aliases (tokens.config.json "deprecated"): the token path to use instead. */
+  deprecated?: string;
 };
 
 export type CollectionConfig = {
@@ -41,6 +43,12 @@ export type TokensConfig = {
   collections?: Record<string, CollectionConfig>;
   /** Selector for non-default modes. `{mode}` is replaced by the mode slug. */
   modeSelector?: string;
+  /**
+   * Renamed or removed tokens kept for one more sync: old token path → new token path
+   * (dot paths with the collection, e.g. "semantic.background.brand.default").
+   * The old CSS variable and utilities point at the new token; ds:audit warns where they're used.
+   */
+  deprecated?: Record<string, string>;
   theme?: {
     /** First path segment (after the collection) → Tailwind namespace. Colors are always mapped. */
     groups?: Record<string, string>;
@@ -504,6 +512,38 @@ function renderTextStyles(tokens: FlatToken[], ctx: Context, taken: Set<string>)
   return lines;
 }
 
+/** Alias tokens for tokens.config.json "deprecated": old path → the new token. */
+export function deprecatedAliases(tokens: FlatToken[], config: TokensConfig): FlatToken[] {
+  const byPath = new Map(tokens.map((t) => [t.path.join("."), t]));
+  return Object.entries(config.deprecated ?? {}).map(([oldPath, newPath]) => {
+    if (byPath.has(oldPath)) {
+      throw new Error(`Deprecated token ${oldPath} still exists. Remove it from "deprecated" in tokens.config.json.`);
+    }
+    const target = byPath.get(newPath);
+    if (!target) throw new Error(`Deprecated token ${oldPath} points at unknown token ${newPath}.`);
+    return { path: oldPath.split("."), type: target.type, value: target.value, original: `{${newPath}}`, deprecated: newPath };
+  });
+}
+
+/** `--old: var(--new); /* deprecated: use --new *\/` (one per sub-variable for text styles). */
+function renderDeprecated(aliases: FlatToken[], ctx: Context): string[] {
+  if (aliases.length === 0) return [];
+  const lines = ["", "  /* Deprecated: kept so existing classes keep working. Switch to the new names (ds:audit lists them). */"];
+  for (const alias of aliases) {
+    const target = ctx.byPath.get(alias.deprecated ?? "")!;
+    const oldBase = cssVarName(alias.path, ctx.config);
+    if (target.type === "typography") {
+      for (const [property, name] of typographyParts(target, ctx)) {
+        lines.push(`  ${oldBase}-${property}: var(${name}); /* deprecated: use ${name} */`);
+      }
+      continue;
+    }
+    const newVar = cssVarName(target.path, ctx.config);
+    lines.push(`  ${oldBase}: var(${newVar}); /* deprecated: use ${newVar} */`);
+  }
+  return lines;
+}
+
 export function renderTailwindV4(
   tokens: FlatToken[],
   config: TokensConfig,
@@ -513,7 +553,8 @@ export function renderTailwindV4(
     config,
     byPath: new Map(tokens.map((t) => [t.path.join("."), t])),
   };
-  assertUniqueNames(tokens, config);
+  const aliases = deprecatedAliases(tokens, config);
+  assertUniqueNames([...tokens, ...aliases], config);
 
   if (tokens.length === 0) {
     return [
@@ -538,6 +579,7 @@ export function renderTailwindV4(
     if (index > 0) lines.push("");
     lines.push(...renderDeclarations(inCollection(collection), ctx, "  "));
   });
+  lines.push(...renderDeprecated(aliases, ctx));
   lines.push("}");
 
   lines.push(...renderModes(tokens, ctx));
@@ -554,10 +596,10 @@ export function renderTailwindV4(
     );
   }
 
-  lines.push(...renderTheme(tokens, ctx));
+  lines.push(...renderTheme([...tokens, ...aliases], ctx));
   const utilities = new Set<string>();
   lines.push(...renderTypography(tokens, ctx, utilities));
-  lines.push(...renderTextStyles(tokens, ctx, utilities));
+  lines.push(...renderTextStyles([...tokens, ...aliases.filter((a) => a.type === "typography")], ctx, utilities));
 
   return `${lines.join("\n")}\n`;
 }

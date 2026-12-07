@@ -36,6 +36,7 @@ The template ships with **no tokens**: only `tokens.config.json` with no collect
 | `typography.group` | Group holding type styles as `<viewport>/<style…>/<size\|line-height\|letter-spacing\|weight>` |
 | `typography.viewports` | Viewport → breakpoint token. `null` is the mobile-first base |
 | `typography.scales` | Also emit `--text-N`, `--leading-N`, `--tracking-N` from the type values |
+| `deprecated` | Renamed tokens kept for one more sync: old token path → new token path, e.g. `"semantic.background.brand.primary": "semantic.background.brand.default"`. The old CSS variable becomes `var(--new)` and its utilities keep working; `ds:audit` warns at each use with the new class. Remove the entry once nothing uses it. Works for colors, theme-mapped groups and Figma text styles |
 
 ## What gets generated
 

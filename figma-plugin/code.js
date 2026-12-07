@@ -482,6 +482,11 @@ function boundsIn(node, origin) {
 async function serializeSet(node, warnings, origin) {
   var variants = node.type === "COMPONENT_SET" ? node.children : [node];
   var out = { name: node.name, id: node.id, properties: propertyDefinitions(node), variants: [] };
+  // Designer notes for the usage docs (<Name>.mdx): description and documentation links.
+  var description = node.descriptionMarkdown || node.description;
+  if (description) out.description = description;
+  var links = (node.documentationLinks || []).map(function (l) { return l.uri; }).filter(Boolean);
+  if (links.length > 0) out.links = links;
   for (var i = 0; i < variants.length; i++) {
     var variant = variants[i];
     if (variant.type !== "COMPONENT") continue;
@@ -491,6 +496,7 @@ async function serializeSet(node, warnings, origin) {
       props: variant.variantProperties || {},
       tree: await serializeNode(variant, 0, warnings),
     };
+    if (variant.description) entry.description = variant.description;
     var bounds = boundsIn(variant, origin);
     if (bounds) entry.bounds = bounds;
     out.variants.push(entry);

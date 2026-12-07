@@ -54,6 +54,8 @@ That shows what would change. Add `--apply` to write it. It only touches the fil
 | `pnpm ds:doctor` | Check the machine and project setup (`--fix` for the safe fixes) |
 | `pnpm figma:inbox` | Find Figma plugin exports in Downloads (`--apply` copies them in) |
 | `pnpm tokens:diff` | Preview what new token exports change or break |
+| `pnpm ds:figma-report` | What the designer should fix in Figma (unbound values, missing exports, open questions) |
+| `pnpm ds:built <Name>` | Record that a component matches its Figma export, so later Figma changes are noticed |
 | `pnpm ds:components` | Client, and what's planned vs built |
 | `pnpm ds:new <Name>` | Scaffold a component |
 | `pnpm ds:spec <Name>` | Read a Figma component spec with token mapping |

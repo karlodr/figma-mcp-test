@@ -119,3 +119,25 @@ test("an empty token set renders a stub that says how to sync", () => {
   assert.match(css, /No tokens yet/);
   assert.doesNotMatch(css, /@theme|:root/);
 });
+
+test("deprecated tokens stay as aliases of the new token, in :root and @theme", () => {
+  const css = renderTailwindV4(tokens, {
+    ...config,
+    deprecated: { "semantic.background.brand.primary": "semantic.background.brand.default" },
+  });
+  assert.match(css, /--background-brand-primary: var\(--background-brand-default\); \/\* deprecated: use --background-brand-default \*\//);
+  assert.match(css, /--color-background-brand-primary: var\(--background-brand-primary\);/);
+  // the alias follows the new token's modes through var()
+  assert.doesNotMatch(css, /\[data-theme="dark"\][^}]*--background-brand-primary/);
+});
+
+test("deprecated entries must point at an existing token and replace a removed one", () => {
+  assert.throws(
+    () => renderTailwindV4(tokens, { ...config, deprecated: { "semantic.old": "semantic.missing" } }),
+    /points at unknown token semantic\.missing/,
+  );
+  assert.throws(
+    () => renderTailwindV4(tokens, { ...config, deprecated: { "semantic.background.brand.default": "primitives.brand.500" } }),
+    /still exists/,
+  );
+});
