@@ -1,5 +1,5 @@
 /**
- * pnpm ds:visual <Name> [--variant "Size=Lg"] [--threshold 2] [--url http://localhost:6006]
+ * pnpm ds:visual <Name> [--variant "Size=Lg"] [--threshold 2] [--url http://localhost:6006] [--rebuild]
  * pnpm ds:visual <Name> --init     → write a starter design/components/<Name>.visual.json
  *
  * Compares each Figma variant with the component rendered in Storybook:
@@ -10,13 +10,17 @@
  * For every mapped variant it crops the Figma image, screenshots the story in
  * Chromium (same pixel ratio), and writes figma | code | diff side by side to
  * .cache/visual/<Name>/<variant>.png. Exit 1 when a variant differs by more than
- * the threshold (% of pixels) or the sizes differ.
+ * the threshold (% of pixels: --threshold, else "threshold" in the mapping, else 2)
+ * or the sizes differ. A mapping entry's "theme" sets <html data-theme="…"> first.
  *
  * Storybook: uses --url when given, else http://localhost:6006 if it's running,
- * else builds a static Storybook into .cache/visual/storybook and serves it.
+ * else serves the static Storybook in .cache/visual/storybook, rebuilding it when
+ * src/ or .storybook/ changed since the last build (or with --rebuild).
+ *
+ * Needs Playwright's Chromium once: pnpm exec playwright install chromium
  */
 import { execFile } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { promisify } from "node:util";
@@ -37,8 +41,12 @@ export type VisualSpec = {
 };
 
 export type ArgValue = string | number | boolean | null;
-export type VariantMapping = "skip" | { args?: Record<string, ArgValue>; state?: "hover" | "focus" | "active"; story?: string };
-export type VisualMapping = { story: string; variants: Record<string, VariantMapping> };
+export type VariantMapping =
+  | "skip"
+  | { args?: Record<string, ArgValue>; state?: "hover" | "focus" | "active"; story?: string; theme?: string };
+export type VisualMapping = { story: string; threshold?: number; variants: Record<string, VariantMapping> };
+
+export const DEFAULT_THRESHOLD = 2;
 
 export type VariantResult = {
   variant: string;
@@ -68,19 +76,30 @@ const kebab = (text: string) =>
     .replace(/^-+|-+$/g, "");
 
 const STATE_PROPS = /^(state|status|interaction)$/i;
+const THEME_PROPS = /^(mode|theme)$/i;
+const NO_THEME = ["light", "default"];
 const STATES: Record<string, "hover" | "focus" | "active" | undefined> = {
   hover: "hover", hovered: "hover", focus: "focus", focused: "focus", "focus-visible": "focus",
   active: "active", pressed: "active",
 };
 
-/** Starter mapping: Figma variant props → camelCase args, State=Hover/Focused/Pressed → state. Review before use. */
+/**
+ * Starter mapping: Figma variant props → camelCase args, State=Hover/Focused/Pressed → state,
+ * Mode/Theme=Dark → theme "dark" (light/default → no theme). Review before use.
+ */
 export function initMapping(spec: VisualSpec): VisualMapping {
   const variants: Record<string, VariantMapping> = {};
   for (const variant of spec.sets.flatMap((s) => s.variants)) {
     const args: Record<string, ArgValue> = {};
     let state: "hover" | "focus" | "active" | undefined;
+    let theme: string | undefined;
     let skip = false;
     for (const [prop, value] of Object.entries(variant.props)) {
+      if (THEME_PROPS.test(prop)) {
+        const key = kebab(value);
+        if (key && !NO_THEME.includes(key)) theme = key;
+        continue;
+      }
       if (STATE_PROPS.test(prop)) {
         const key = kebab(value);
         if (key === "disabled") args.disabled = true;
@@ -91,9 +110,33 @@ export function initMapping(spec: VisualSpec): VisualMapping {
       if (/^(true|false)$/i.test(value)) args[camel(prop)] = value.toLowerCase() === "true";
       else args[camel(prop)] = camel(value);
     }
-    variants[variant.name] = skip ? "skip" : state ? { args, state } : { args };
+    variants[variant.name] = skip ? "skip" : { args, ...(state && { state }), ...(theme && { theme }) };
   }
   return { story: `components-${kebab(spec.name)}--default`, variants };
+}
+
+/** --threshold beats the mapping's "threshold", which beats the default (2%). */
+export function resolveThreshold(flag: string | undefined, mapping: Pick<VisualMapping, "threshold">): number {
+  const raw = flag ?? mapping.threshold ?? DEFAULT_THRESHOLD;
+  const value = typeof raw === "number" ? raw : Number(raw);
+  if (raw === "" || !Number.isFinite(value) || value < 0 || value > 100) {
+    throw new Error(`Invalid threshold ${JSON.stringify(raw)}: use a percentage between 0 and 100.`);
+  }
+  return value;
+}
+
+/** The static Storybook can be reused when it was built after the newest source change. */
+export function isFresh(builtAt: number | undefined, newestSource: number): boolean {
+  return builtAt !== undefined && builtAt > newestSource;
+}
+
+/** Rethrows Playwright's missing-browser error with the one-time install command. */
+export function explainLaunchError(error: unknown): Error {
+  const message = error instanceof Error ? error.message : String(error);
+  if (/Executable doesn't exist/i.test(message)) {
+    return new Error("Playwright's Chromium isn't installed. Run once: pnpm exec playwright install chromium");
+  }
+  return error instanceof Error ? error : new Error(message);
 }
 
 export function matchesFilter(props: Record<string, string>, filter?: string): boolean {
@@ -182,12 +225,39 @@ async function serveStatic(dir: string): Promise<{ url: string; server: Server }
   return { url: `http://127.0.0.1:${port}`, server };
 }
 
-async function storybookUrl(explicit?: string): Promise<{ url: string; close: () => void }> {
+async function mtime(path: string): Promise<number | undefined> {
+  try {
+    return (await stat(path)).mtimeMs;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Newest modification time of any file under the given directories (0 when none exist). */
+async function newestMtime(dirs: string[]): Promise<number> {
+  let newest = 0;
+  for (const dir of dirs) {
+    const entries = await readdir(dir, { recursive: true, withFileTypes: true }).catch(() => []);
+    for (const entry of entries) {
+      if (!entry.isFile()) continue;
+      newest = Math.max(newest, (await mtime(join(entry.parentPath, entry.name))) ?? 0);
+    }
+  }
+  return newest;
+}
+
+async function storybookUrl(explicit: string | undefined, rebuild: boolean): Promise<{ url: string; close: () => void }> {
   if (explicit) return { url: explicit.replace(/\/$/, ""), close: () => {} };
   if (await reachable("http://localhost:6006")) return { url: "http://localhost:6006", close: () => {} };
   const dir = join(OUT, "storybook");
-  console.log("Storybook isn't running on :6006. Building a static copy (about 30s)…");
-  await run(join(ROOT, "node_modules/.bin/storybook"), ["build", "--quiet", "-o", dir], { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 });
+  const builtAt = await mtime(join(dir, "index.html"));
+  const fresh = !rebuild && isFresh(builtAt, await newestMtime([join(ROOT, "src"), join(ROOT, ".storybook")]));
+  if (fresh) {
+    console.log("Storybook isn't running on :6006. Reusing the static copy in .cache/visual/storybook (--rebuild to rebuild).");
+  } else {
+    console.log("Storybook isn't running on :6006. Building a static copy (about 30s)…");
+    await run(join(ROOT, "node_modules/.bin/storybook"), ["build", "--quiet", "-o", dir], { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 });
+  }
   const { url, server } = await serveStatic(dir);
   return { url, close: () => server.close() };
 }
@@ -203,6 +273,12 @@ async function screenshot(
   const query = new URLSearchParams({ id: storyId, viewMode: "story" });
   await page.goto(`${url}/iframe.html?${query}`);
   await page.addStyleTag({ content: FREEZE });
+  if (mapping.theme) {
+    // Matches modeSelector [data-theme="{mode}"] in tokens/tokens.config.json.
+    await page.evaluate((theme) => {
+      document.documentElement.dataset.theme = theme;
+    }, mapping.theme);
+  }
   const root = page.locator("#storybook-root > *").first();
   await root.waitFor({ state: "visible", timeout: 15000 });
 
@@ -263,8 +339,9 @@ function option(args: string[], flag: string): string | undefined {
 
 async function main() {
   const args = process.argv.slice(2);
-  const name = args.find((a, i) => !a.startsWith("--") && !args[i - 1]?.startsWith("--"));
-  if (!name) throw new Error('Usage: pnpm ds:visual <Name> [--init] [--variant "Size=Lg"] [--threshold 2] [--url http://localhost:6006]');
+  const valued = new Set(["--variant", "--threshold", "--url"]);
+  const name = args.find((a, i) => !a.startsWith("--") && !valued.has(args[i - 1] ?? ""));
+  if (!name) throw new Error('Usage: pnpm ds:visual <Name> [--init] [--variant "Size=Lg"] [--threshold 2] [--url http://localhost:6006] [--rebuild]');
 
   const spec = await readJson<VisualSpec>(join(SPECS, `${name}.figma.json`), "Export it with the Figma plugin (Export component).");
   const mappingPath = join(SPECS, `${name}.visual.json`);
@@ -280,13 +357,18 @@ async function main() {
   const figmaImage = PNG.sync.read(await readFile(join(SPECS, spec.image.file)).catch(() => {
     throw new Error(`Missing design/components/${spec.image!.file}. Save the PNG the plugin downloads next to the spec.`);
   }));
-  const threshold = Number(option(args, "--threshold") ?? 2);
+  const threshold = resolveThreshold(option(args, "--threshold"), mapping);
   const filter = option(args, "--variant");
   const scale = spec.image.scale;
 
   const { chromium } = await import("playwright");
-  const storybook = await storybookUrl(option(args, "--url"));
-  const browser = await chromium.launch();
+  const browser = await chromium.launch().catch((error: unknown) => {
+    throw explainLaunchError(error);
+  });
+  const storybook = await storybookUrl(option(args, "--url"), args.includes("--rebuild")).catch(async (error: unknown) => {
+    await browser.close();
+    throw error;
+  });
   const page = await browser.newPage({ deviceScaleFactor: scale, viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
   const outDir = join(OUT, name);
   await mkdir(outDir, { recursive: true });

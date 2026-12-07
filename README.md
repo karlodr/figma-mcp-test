@@ -50,7 +50,7 @@ That shows what would change. Add `--apply` to write it. It only touches the fil
 | `pnpm ds:new <Name>` | Scaffold a component |
 | `pnpm ds:spec <Name>` | Read a Figma component spec with token mapping |
 | `pnpm ds:audit` | Check components against the design tokens |
-| `pnpm ds:visual <Name>` | Compare each component variant with the Figma image, pixel by pixel |
+| `pnpm ds:visual <Name>` | Compare each component variant with the Figma image, pixel by pixel. Needs Chromium once: `pnpm exec playwright install chromium` |
 | `pnpm check` | Token check, typecheck, lint, audit and all tests |
 | `pnpm build` | Production build |
 

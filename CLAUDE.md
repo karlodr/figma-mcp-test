@@ -38,7 +38,7 @@ The work is driven from the agent (Claude Code), not from an interactive wizard.
 | `pnpm template:update [--apply]` | Pull template tooling updates into a client copy (three-way merge of the paths in `scripts/template/managed.json`). Dry run without `--apply` |
 | `pnpm ds:new <Name> --element <tag>` | Scaffold a component folder (4 files + barrel export) |
 | `pnpm ds:spec <Name>` | Summarise `design/components/<Name>.figma.json` with token → utility mapping |
-| `pnpm ds:visual <Name> [--init]` | Screenshot each Figma variant's story and pixel-diff it against `<Name>.figma.png`. Mapping in `<Name>.visual.json`; images in `.cache/visual/<Name>/` |
+| `pnpm ds:visual <Name> [--init] [--threshold 2] [--rebuild]` | Screenshot each Figma variant's story and pixel-diff it against `<Name>.figma.png`. Mapping in `<Name>.visual.json` (optional `threshold`, per-variant `theme`); images in `.cache/visual/<Name>/`. Needs Chromium once: `pnpm exec playwright install chromium` |
 | `pnpm ds:audit [Name]` | Check classes against tokens, raw colors, required files, barrel, native-attr shadowing |
 | `pnpm check` | Token check, typecheck, lint, ds:audit and all tests. Run before saying work is done. |
 
